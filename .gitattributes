@@ -5,5 +5,13 @@
 # 已知二进制类型显式锁定，不参与行尾转换
 *.png binary
 *.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
 *.mp4 binary
+*.webm binary
+*.woff binary
 *.woff2 binary
+*.ttf binary
+*.otf binary
