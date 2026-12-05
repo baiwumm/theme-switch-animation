@@ -174,10 +174,10 @@ export const SWEEP_VAR = '--theme-switch-sweep'
 /** 用户传入的 `undefined` 视为未提供，回落到默认值 */
 export function resolveAnimationOptions(options: ThemeAnimationOptions = {}): ResolvedAnimationOptions {
   return {
-    animationType: options.animationType ?? THEME_ANIMATION_DEFAULTS.animationType,
+    animationType: isValidAnimationType(options.animationType) ? options.animationType : THEME_ANIMATION_DEFAULTS.animationType,
     darkClassName: options.darkClassName ?? THEME_ANIMATION_DEFAULTS.darkClassName,
     duration: options.duration ?? THEME_ANIMATION_DEFAULTS.duration,
-    easing: options.easing ?? THEME_ANIMATION_DEFAULTS.easing,
+    easing: isValidEasing(options.easing) ? options.easing : THEME_ANIMATION_DEFAULTS.easing,
     blurAmount: isValidBlurAmount(options.blurAmount) ? options.blurAmount : THEME_ANIMATION_DEFAULTS.blurAmount,
     direction: isValidDirection(options.direction) ? options.direction : THEME_ANIMATION_DEFAULTS.direction,
     slatWidth: isValidSlatWidth(options.slatWidth) ? options.slatWidth : THEME_ANIMATION_DEFAULTS.slatWidth,
@@ -197,6 +197,18 @@ export function resolveAnimationOptions(options: ThemeAnimationOptions = {}): Re
  */
 function isValidReverse(value: boolean | 'auto' | undefined): value is boolean | 'auto' {
   return value === true || value === false || value === 'auto'
+}
+
+/** animationType 只接受注册的 15 个字面量，非法值静默回落默认，避免注入不存在的动画名。 */
+function isValidAnimationType(value: ThemeAnimationType | undefined): value is ThemeAnimationType {
+  return value !== undefined && Object.values(ThemeAnimationType).includes(value)
+}
+
+/** easing 必须是浏览器认可的 timing-function；SSR / Node 无 CSS.supports 时保守回落默认。 */
+function isValidEasing(value: string | undefined): value is string {
+  if (value === undefined) return false
+  const css = (globalThis as { CSS?: { supports?: (property: string, value: string) => boolean } }).CSS
+  return css?.supports?.('transition-timing-function', value) === true
 }
 
 /** 开发环境判定（不直接引用 `process`：core 面向浏览器，不引入 Node 类型） */

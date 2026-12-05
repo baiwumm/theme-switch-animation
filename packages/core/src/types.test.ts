@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   BLADE_COUNT_DEFAULT,
@@ -22,6 +22,17 @@ import {
   ThemeAnimationType,
   resolveAnimationOptions,
 } from './types'
+
+beforeEach(() => {
+  vi.stubGlobal('CSS', {
+    supports: (_property: string, value: string) => !/[{};]/.test(value),
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('ThemeAnimationType', () => {
   it('提供且仅提供 15 种动画类型（2 基础 + 6 形状 + 条带格子涟漪双门 + 角度族；四向擦除已并入 direction，REVERT 已并入 reverse）', () => {
     expect(ThemeAnimationType).toEqual({
@@ -59,6 +70,22 @@ describe('ThemeAnimationDirection', () => {
 })
 
 describe('resolveAnimationOptions', () => {
+  it('animationType 只接受注册类型，非法字符串静默回落 circle', () => {
+    expect(resolveAnimationOptions({ animationType: ThemeAnimationType.CURTAIN }).animationType).toBe('curtain')
+    expect(resolveAnimationOptions({ animationType: 'x}body{display:none' as ThemeAnimationType }).animationType).toBe('circle')
+    expect(resolveAnimationOptions({ animationType: 1 as unknown as ThemeAnimationType }).animationType).toBe('circle')
+  })
+
+  it('easing 经 CSS.supports 校验，非法字符串静默回落 ease-in-out', () => {
+    expect(resolveAnimationOptions({ easing: 'linear(0, 0.25, 1)' }).easing).toBe('linear(0, 0.25, 1)')
+    expect(resolveAnimationOptions({ easing: 'x}body{display:none' }).easing).toBe('ease-in-out')
+  })
+
+  it('SSR / Node 无 CSS.supports 时 easing 保守回落默认', () => {
+    vi.stubGlobal('CSS', undefined)
+    expect(resolveAnimationOptions({ easing: 'linear' }).easing).toBe('ease-in-out')
+  })
+
   it('reverse 只认 true / false / "auto" 三个字面量，其余静默回落 false', () => {
     expect(resolveAnimationOptions({ reverse: true }).reverse).toBe(true)
     expect(resolveAnimationOptions({ reverse: false }).reverse).toBe(false)

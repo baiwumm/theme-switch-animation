@@ -20,7 +20,7 @@ https://github.com/baiwumm/theme-switch-animation/security/advisories/new
 
 **在范围内**：
 
-- 选项值拼接进注入样式后的逃逸面（`easing`、`darkClassName` 等透传进 CSS 的字符串）
+- 选项值拼接进注入样式后的逃逸面（`animationType`、`easing`；两者均在校验后才会进入 CSS）
 - 非受控模式的 `localStorage` 读写与 `<html>` 类名观察（`observeThemeClass`）导致的状态污染
 - 受控模式 / SSR 场景下 `runThemeTransition`、`waitForThemeSync` 的竞态与拒绝处理
 - 发布产物本身：`dist` 里的代码与 `package.json` 的 `exports` / `peerDependencies` 声明
