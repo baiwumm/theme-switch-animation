@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**35 / 39 项已完成**（P2-5、P3-8 已完成；剩余 4 项需推送或实机验证）
+- **当前状态**：**36 / 39 项已完成**（剩余 3 项需推送或实机验收）
 
 ---
 
@@ -95,7 +95,7 @@
 | P2 | P2-8 | 画廊 22 个 `radiogroup` 补 accessible name | M-14 | 不需要 | ✅ |
 | P3 | P3-1 | pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude） | M-15 | 不需要 | ✅ |
 | P3 | P3-2 | `isDevEnvironment` 三处重复收敛到 core 并导出 | L-1 | patch | ✅ |
-| P3 | P3-3 | `blurMaskCache` 加 LRU 上限 | L-2 | patch | 🔄 |
+| P3 | P3-3 | `blurMaskCache` 加 LRU 上限 | L-2 | patch | ✅ |
 | P3 | P3-4 | `duration` 的 CSS 侧与定时器侧 sanitize 统一 | L-4 | patch | ✅ |
 | P3 | P3-5 | `QR_GRID_CELL_PX` 与 `CELL_SIZE_DEFAULT` 单一来源 | L-5 | patch | ✅ |
 | P3 | P3-6 | `apps/docs` 两个零引用依赖 + `components.json` 死别名 | L-7 | 不需要 | ✅ |
@@ -1144,7 +1144,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ---
 
-### - [~] P3-3 · `blurMaskCache` 加 LRU 上限
+### - [x] P3-3 · `blurMaskCache` 加 LRU 上限
 
 **来源**：L-2（低）
 
@@ -1164,9 +1164,10 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 **验证方式**：`pnpm vitest run packages/core/src/masks.test.ts`；新增用例断言超出上限后旧键被淘汰；
 `pnpm lint` / `pnpm typecheck` / `pnpm test` 全绿；CIRCLE_BLUR 相关的引擎矩阵取证（需实机）。
 
-2026-12-05 本地进展：已实现 64 条 LRU（命中刷新、超出淘汰最久未使用项）并补回归测试；
-320 个测试、lint / typecheck、build 与 `verify:package` 全绿。引擎矩阵待维护者提供
-仓库外 `playwright@1.63` 路径或授权安装后再跑，暂标 `[~]`。
+2026-12-05 完成：64 条 LRU（命中刷新、超出淘汰最久未使用项）与回归测试已落地；
+320 个测试、lint / typecheck、build 与 `verify:package` 全绿。引擎矩阵使用现有
+`playwright@1.63.0` 与本机浏览器缓存完成：WebKit 26.6 与 Chrome 158 的 15/15 类型全部通过，
+Firefox 155 recordVideo 的 A/B/C 三阶段全部通过；三者 CIRCLE_BLUR 均正常推进并结算。
 
 **changeset**：**需要（patch）**——core 行为变更（缓存策略）。
 
