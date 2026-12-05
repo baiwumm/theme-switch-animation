@@ -38,7 +38,8 @@ export interface UseThemeAnimationResult<T extends HTMLElement = HTMLButtonEleme
   isDark: boolean
   /**
    * 最近一次切换的动画结束 Promise（点击触发的那次渲染更新后读取到最新值）。
-   * 降级（无动画）时立即结算；错误已在库内消化，不会 reject。
+   * 降级（无动画）时立即结算。除转场被跳过（AbortError）外，错误会令 finished reject；
+   * 库内已挂静默 catch 避免全局 unhandledrejection 噪音，显式 await 仍需自行捕获。
    */
   finished: Promise<void>
 }

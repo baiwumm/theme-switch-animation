@@ -65,8 +65,13 @@ function ThemeButton() {
       onClick={async () => {
         setAnimating(true)
         toggleTheme()
-        await finished // 动画期间禁用；降级时立即结算，不会 reject
-        setAnimating(false)
+        try {
+          await finished // 动画期间禁用；降级时立即结算
+        } catch {
+          // 按需上报或展示错误
+        } finally {
+          setAnimating(false)
+        }
       }}
     >
       {isDark ? '🌙' : '☀️'}
@@ -75,7 +80,7 @@ function ThemeButton() {
 }
 ```
 
-`finished` 是最近一次切换动画的结束 Promise（点击触发的那次渲染更新后读取到最新值）。
+`finished` 是最近一次切换动画的结束 Promise（点击触发的那次渲染更新后读取到最新值）。除转场被跳过（`AbortError`）外，错误会令 `finished` reject；库内已挂静默 catch 避免全局 `unhandledrejection` 噪音，显式 `await` 仍需自行捕获。
 
 受控模式（接入 `next-themes` 等）：同时提供 `isDark` + `onChange`，库不碰 localStorage、不改 class——在转场回调内调用 `onChange(next)` 并等待外部系统真实写入 DOM（300ms 超时兜底，超时则跳过动画直切）后截图：
 

@@ -59,7 +59,7 @@ export function ThemeToggle() {
 }
 ```
 
-`finished` resolves when the current transition ends (immediately when degraded; it never rejects).
+`finished` resolves when the current transition ends (immediately when degraded). Except for skipped transitions (`AbortError`), errors reject `finished`. The library attaches a silent catch to prevent global `unhandledrejection` noise, but you must still handle rejections when explicitly awaiting it.
 
 ### 🔌 Controlled mode (`next-themes`)
 
