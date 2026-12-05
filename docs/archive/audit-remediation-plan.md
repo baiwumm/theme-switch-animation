@@ -1,13 +1,12 @@
 # 审计整改开发计划（2026-12-04 审计）
 
-> **活文档**：本文件是 [`docs/archive/audit-2026-12-04-report.md`](./archive/audit-2026-12-04-report.md)
+> **已归档（2026-12-05）**：本文件是 [`audit-2026-12-04-report.md`](./audit-2026-12-04-report.md)
 > 的执行清单——审计报告是一次性事实记录、**不随后续修复改写**，修复进度只记在这里。
-> 文件名固定、不带日期或版本号（符合 `AGENTS.md` 的 docs 约定）；全部条目勾完后整体移入
-> `docs/archive/` 并**保留原文件名**（改名断链）。
+> 文件名固定、不带日期或版本号；41 项全部完成后已移入 `docs/archive/` 并**保留原文件名**（改名断链）。
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**39 / 40 项已完成**（仅 P1-1 待推送后刷新告警）
+- **当前状态**：**41 / 41 项已完成**（2026-12-05 全部完成并归档）
 
 ---
 
@@ -79,12 +78,13 @@
 | P0 | P0-3 | 修正中文 README 主入口导入 `useThemeAnimation` 的错误 | S-3 | 不需要 | ✅ |
 | P0 | P0-4 | 修正文档站 Vue / Nuxt 快速开始样例 | S-4 | 不需要 | ✅ |
 | P0 | P0-5 | 拆分 jitter-lab `--direction` 的两种语义 | S-5 | 不需要 | ✅ |
-| P1 | P1-1 | 先合 PR #22，再评估 tar 8 override | S-6 | 不需要 | 🔄 |
+| P1 | P1-1 | 先合 PR #22，再评估 tar 8 override | S-6 | 不需要 | ✅ |
 | P1 | P1-2 | CI 补 `verify:package` / `apps/docs lint` / `apps/docs build` | M-5 | 不需要 | ✅ |
 | P1 | P1-3 | 降级路径 `finished` 补错误处理（同步抛错转 rejection） | M-1 | patch | ✅ |
 | P1 | P1-4 | `animationType` / `easing` 加输入校验 + 修正 `SECURITY.md` | M-2 | patch | ✅ |
 | P1 | P1-5 | `waitForThemeSync` 收紧观察属性与判定条件 | M-3 | patch | ✅ |
 | P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ✅ |
+| P1 | P1-7 | 修复推送后新出现的非 tar Dependabot 告警 | 2026-12-05 告警刷新 | 不需要 | ✅ |
 | P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ✅ |
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ✅ |
@@ -115,9 +115,9 @@
 | P3 | P3-20 | 复核 `overrides` 上游是否已放开范围 | A-6 | 不需要 | ✅ |
 | P3 | P3-21 | README Vue 快速开始补显式导入 | 最终文档漂移复核 | 不需要 | ✅ |
 
-**统计**：P0 × 5 / P1 × 6 / P2 × 8 / P3 × 21 = **40 项**（覆盖审计报告的 6 严重 + 15 中等 + 12 低
+**统计**：P0 × 5 / P1 × 7 / P2 × 8 / P3 × 21 = **41 项**（覆盖审计报告的 6 严重 + 15 中等 + 12 低
 + 10 建议 = 43 条，合并了三处同源项：S-1+M-9+L-3 → P0-1、A-1+A-2 → P3-13、A-3+A-4 → P3-14；
-另补 1 项最终文档漂移复核）。
+另补 1 项最终文档漂移复核与 1 项推送后新告警）。
 
 ---
 
@@ -415,7 +415,7 @@ node scripts/jitter-lab/run.mjs --direction=collapse --mask-direction=rtl --dsf=
 
 ## 3. P1 — 仓库端安全欠账 / CI 盲区 / core 的错误处理与输入校验
 
-### - [~] P1-1 · 先合 PR #22，再评估 tar 8 override
+### - [x] P1-1 · 先合 PR #22，再评估 tar 8 override
 
 **来源**：S-6（严重）
 
@@ -461,10 +461,10 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build  # 四件套全绿
 pnpm why -w tar                                         # 确认只剩 8.x
 ```
 
-2026-12-05 进展：PR #22 已合并（merge commit `3b391ef`），本地已整合该提交；新增
-`tar@7: ^8.0.0` override 后解析到 `tar@8.1.2`，`pnpm install --frozen-lockfile`、四件套与
-`verify:package` 全绿。远端仍有 20 条 tar 告警，需推送本地 override 后再由 Dependabot 刷新；
-当前仓库无 `dependabot.yml` workflow，原验证命令已失效。按“不推送”约束暂标 `[~]`。
+2026-12-05 完成：PR #22 已合并（merge commit `3b391ef`），本地整合后新增
+`tar@7: ^8.0.0` override，解析到 `tar@8.1.2`；frozen install、四件套与 `verify:package`
+全绿。推送 `624be31` 后 CI 双矩阵通过，Dependabot tar 告警从 20 条刷新为 **0**。
+推送后新出现的 7 条非 tar 告警另记 P1-7。
 
 **changeset**：**不需要**——`tar` 是构建期传递依赖，发布包零运行时依赖。
 （第二步会改 `pnpm-lock.yaml`，但不影响 `dist/` 内容。）
@@ -694,6 +694,31 @@ effect 的依赖数组是 `[]`。若组件挂载时是非受控、之后父组�
 - `pnpm lint` / `pnpm typecheck` / `pnpm test` 全绿；两个 playground 的 `typecheck` 全绿。
 
 **changeset**：**需要（patch）**——react / vue 适配层行为变更。
+
+---
+
+### - [x] P1-7 · 修复推送后新出现的非 tar Dependabot 告警
+
+**来源**：2026-12-05 推送 `624be31` 后 Dependabot 刷新。
+
+**问题**：tar 告警清零后，新增 7 条非 tar 告警：`cross-spawn@7.0.6` 3 条（含 critical）、
+`minimatch@10.2.6` / `11.0.9` 2 条、`node-forge@1.4.3` 1 条、`terser@5.51.2` 1 条。
+均为开发 / 构建期传递依赖，发布包零运行时依赖。
+
+**修复方案**：在 `pnpm-workspace.yaml` 增加补丁级 override：`cross-spawn@7: ^7.1.2`、
+`minimatch@10: ^11.0.10`、`minimatch@11: ^11.0.10`、`node-forge@1: ^1.4.4`、
+`terser@5: ^5.51.4`；重生成 lockfile 并跑门禁。
+
+**涉及文件**：`pnpm-workspace.yaml`、`pnpm-lock.yaml`。
+
+**验证方式**：`pnpm install --frozen-lockfile`、`pnpm why` 确认版本、四件套与
+`verify:package` 全绿；推送后 Dependabot open 告警清零。
+
+2026-12-05 完成：override 已落地，`cross-spawn` 7.1.2、`minimatch` 11.0.10、
+`node-forge` 1.4.4、`terser` 5.51.4；frozen install、四件套、产物校验与 docs build
+全绿。推送 `5f65192` 后 CI 双矩阵、CodeQL 与文档部署通过，Dependabot open 告警 **0**。
+
+**changeset**：**不需要**——仅构建期传递依赖。
 
 ---
 
@@ -1684,3 +1709,4 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 | 日期 | 变更 |
 |---|---|
 | 2026-12-04 | 初版：基于 2026-12-04 全仓只读审计报告建立 39 项执行清单（0 / 39 已完成） |
+| 2026-12-05 | 全部完成：39 项原审计任务 + P3-21 文档漂移复核 + P1-7 推送后新告警，共 41/41；CI、CodeQL、文档部署与 Dependabot 告警清零，整体归档 |
