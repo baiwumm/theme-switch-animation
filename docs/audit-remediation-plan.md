@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**16 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8）
+- **当前状态**：**17 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1）
 
 ---
 
@@ -93,7 +93,7 @@
 | P2 | P2-6 | 1.77MB 字体加 preload（+ 中期拆子集） | M-12 | 不需要 | ✅ |
 | P2 | P2-7 | 文档站两处 JS 平滑滚动遵守 `prefers-reduced-motion` | M-13 | 不需要 | ✅ |
 | P2 | P2-8 | 画廊 22 个 `radiogroup` 补 accessible name | M-14 | 不需要 | ✅ |
-| P3 | P3-1 | pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude） | M-15 | 不需要 | ⬜ |
+| P3 | P3-1 | pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude） | M-15 | 不需要 | ✅ |
 | P3 | P3-2 | `isDevEnvironment` 三处重复收敛到 core 并导出 | L-1 | patch | ⬜ |
 | P3 | P3-3 | `blurMaskCache` 加 LRU 上限 | L-2 | patch | ⬜ |
 | P3 | P3-4 | `duration` 的 CSS 侧与定时器侧 sanitize 统一 | L-4 | patch | ⬜ |
@@ -1051,7 +1051,7 @@ node -e "require('theme-switch-animation')"                        # 同上
 > P3 共 20 项，全部低风险。**建议按顺序逐项做**（每项一个 commit），不要批量合并——
 > 批量合并会让「哪一项引入了回归」无法定位。
 
-### - [ ] P3-1 · pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude）
+### - [x] P3-1 · pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude）
 
 **来源**：M-15（中等）
 

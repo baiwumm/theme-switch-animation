@@ -7,14 +7,19 @@ packages:
   - playgrounds/*
   - apps/*
 
+# 保留 peer 自动安装：文档站的 HeroUI 依赖尚未显式声明其 React Aria peer。
+# 根包自己的 optional peer 改由对齐版本的 devDependencies 显式管理，避免隐式旧版本双源。
+autoInstallPeers: true
+
 # pnpm 10+ 默认不执行依赖的 build 脚本，需要 postinstall 的包在此显式放行。
 allowBuilds:
   esbuild: true
   # Next 16 的图像处理依赖（apps/docs 引入；站点 images.unoptimized 但 Next 仍会装它）
   sharp: true
 
-minimumReleaseAgeExclude:
-  - vite@8.3.0
+# pnpm 11 的供应链策略显式落盘，避免 exclude 在没有父开关时空转。
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
 
 # Dependabot 安全告警的强制修复：上游钉死旧范围、semver 内无法自然升到修复版，
 # 只能 override 跨 major。若上游（@eslint/config-array / js-beautify）未来放开范围，
@@ -27,11 +32,7 @@ overrides:
   'minimatch@10': ^11.0.1
   'glob@13': ^14.0.2
 
-# chokidar@4.0.3（2024-12 发布，tsup 的依赖）未附带 provenance 而更早的 4.0.1 有，
-# 会触发 pnpm `trustPolicy: no-downgrade` 的 ERR_PNPM_TRUST_DOWNGRADE。
-# 该版本发布已久且被广泛使用，按 pnpm 官方文档示例精确排除这一个版本，信任检查对其他包继续生效。
-# semver@6.3.1（2023-07 发布，nuxt 3 的依赖）同理：semver 自 7.5.1（2024）起才携带 provenance，
-# 6.x 全线无证明属早期发布的正常情况（6.3.1 为 npm 生态被依赖最广的版本之一），精确排除这一个版本。
+# semver@6.3.1（2023-07 发布，nuxt 3 的依赖）无 provenance，semver 自 7.5.1（2024）
+# 起才携带证明；6.x 全线无证明属早期发布的正常情况，精确排除这一个版本。
 trustPolicyExclude:
-  - 'chokidar@4.0.3'
   - 'semver@6.3.1'
