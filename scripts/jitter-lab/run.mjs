@@ -21,7 +21,7 @@ import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connectPage, sleep } from '../cdp-lib.mjs'
 import { decodePng } from './png.mjs'
@@ -60,7 +60,8 @@ function startServer(port, root = ROOT) {
     try {
       const url = new URL(req.url, `http://127.0.0.1:${port}`)
       const filePath = join(root, normalize(decodeURIComponent(url.pathname)))
-      if (!filePath.startsWith(root)) {
+      const rel = relative(root, filePath)
+      if (rel.startsWith('..') || isAbsolute(rel)) {
         res.writeHead(403).end('forbidden')
         return
       }

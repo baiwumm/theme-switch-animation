@@ -29,7 +29,7 @@ import { createServer } from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { decodePng } from './jitter-lab/png.mjs'
@@ -54,7 +54,8 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://127.0.0.1:${PORT}`)
     if (url.pathname === '/favicon.ico') return res.writeHead(204).end()
     const p = join(ROOT, normalize(decodeURIComponent(url.pathname)))
-    if (!p.startsWith(ROOT)) return res.writeHead(403).end('forbidden')
+    const rel = relative(ROOT, p)
+    if (rel.startsWith('..') || isAbsolute(rel)) return res.writeHead(403).end('forbidden')
     // 先读文件再写头：readFile 若在 writeHead 之后失败，catch 里二次 writeHead 会抛 ERR_HTTP_HEADERS_SENT
     const body = await readFile(p)
     res.writeHead(200, { 'content-type': MIME[extname(p)] ?? 'application/octet-stream' }).end(body)

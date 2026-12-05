@@ -30,7 +30,7 @@
 import { createServer } from 'node:http'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { decodePng } from './jitter-lab/png.mjs'
@@ -66,7 +66,8 @@ const server = createServer(async (req, res) => {
     // Chromium 会自动请求 favicon，404 会以 console.error 形式污染"零报错"判据
     if (url.pathname === '/favicon.ico') return res.writeHead(204).end()
     const filePath = join(ROOT, normalize(decodeURIComponent(url.pathname)))
-    if (!filePath.startsWith(ROOT)) return res.writeHead(403).end('forbidden')
+    const rel = relative(ROOT, filePath)
+    if (rel.startsWith('..') || isAbsolute(rel)) return res.writeHead(403).end('forbidden')
     const body = await readFile(filePath)
     res.writeHead(200, { 'content-type': MIME[extname(filePath)] ?? 'application/octet-stream' })
     res.end(body)
