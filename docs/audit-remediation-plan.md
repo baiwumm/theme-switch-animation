@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**11 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2）
+- **当前状态**：**12 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2、P2-3）
 
 ---
 
@@ -87,7 +87,7 @@
 | P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ✅ |
 | P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ⬜ |
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
-| P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ⬜ |
+| P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ✅ |
 | P2 | P2-4 | 修正文档与注释的脱节（roadmap / masks.ts / jsdom 30 / 参数计数） | M-10 | 不需要 | ⬜ |
 | P2 | P2-5 | `apps/docs` 分步开启 `strict` | M-11 | 不需要 | ⬜ |
 | P2 | P2-6 | 1.77MB 字体加 preload（+ 中期拆子集） | M-12 | 不需要 | ⬜ |
@@ -786,7 +786,7 @@ pnpm 默认 isolated 布局下，`@nuxt/schema` 只在 `nuxt` 的虚拟存储里
 
 ---
 
-### - [ ] P2-3 · `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退
+### - [x] P2-3 · `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退
 
 **来源**：M-8（中等）
 

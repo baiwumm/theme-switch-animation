@@ -8,23 +8,30 @@
     "node": ">=18",
     "pnpm": ">=9"
   },
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.mjs"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./react": {
       "types": "./dist/react.d.ts",
-      "import": "./dist/react.mjs"
+      "import": "./dist/react.mjs",
+      "default": "./dist/react.mjs"
     },
     "./vue": {
       "types": "./dist/vue.d.ts",
-      "import": "./dist/vue.mjs"
+      "import": "./dist/vue.mjs",
+      "default": "./dist/vue.mjs"
     },
     "./nuxt": {
       "types": "./dist/nuxt.d.ts",
-      "import": "./dist/nuxt.mjs"
-    }
+      "import": "./dist/nuxt.mjs",
+      "default": "./dist/nuxt.mjs"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
