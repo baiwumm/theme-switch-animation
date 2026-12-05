@@ -10,49 +10,13 @@
  * 19222 已实测可用；可用 `netsh interface ipv4 show excludedportrange protocol=tcp` 查询。
  * 或直接运行 `pnpm test:acceptance`（需先自行启动上述两个进程）。
  */
+import { connectPage, sleep } from './cdp-lib.mjs'
+
 const CDP_PORT = Number(process.env.ACCEPTANCE_CDP_PORT ?? 19222)
 const PAGE_URL = process.env.ACCEPTANCE_URL ?? 'http://127.0.0.1:5222/'
 const CLICKS_PER_PROFILE = 25
 const CLICK_INTERVAL_MS = 400
 const TIMEOUT_MS = 300
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-
-async function connect() {
-  for (let i = 0; i < 30; i++) {
-    try {
-      const targets = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()
-      const page = targets.find((t) => t.type === 'page')
-      if (page) {
-        const ws = new WebSocket(page.webSocketDebuggerUrl)
-        await new Promise((res, rej) => {
-          ws.onopen = res
-          ws.onerror = rej
-        })
-        let id = 0
-        const pending = new Map()
-        ws.onmessage = (e) => {
-          const msg = JSON.parse(e.data)
-          if (msg.id && pending.has(msg.id)) {
-            pending.get(msg.id)(msg)
-            pending.delete(msg.id)
-          }
-        }
-        const send = (method, params = {}) =>
-          new Promise((res) => {
-            const mid = ++id
-            pending.set(mid, res)
-            ws.send(JSON.stringify({ id: mid, method, params }))
-          })
-        return { send, close: () => ws.close() }
-      }
-    } catch {
-      // CDP 端口未就绪，稍后重试
-    }
-    await sleep(500)
-  }
-  throw new Error('CDP connect failed')
-}
 
 const profiles = [
   { name: 'baseline（无节流）', cpu: 1, net: null },
@@ -62,7 +26,7 @@ const profiles = [
 ]
 
 async function main() {
-  const { send, close } = await connect()
+  const { send, close } = await connectPage(CDP_PORT)
   await send('Page.enable')
   await send('Runtime.enable')
   await send('Network.enable')

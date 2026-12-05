@@ -103,7 +103,7 @@
 | P3 | P3-8 | 新增 `tsconfig.node.json` 覆盖工程配置文件 | L-9 | 不需要 | 🔄 |
 | P3 | P3-9 | 根 eslint 末块补 `files` 限定 + `.vue` 归属明确 | L-10 | 不需要 | ✅ |
 | P3 | P3-10 | 三个内置 HTTP server 的路径校验改 `relative()` | L-11 | 不需要 | ✅ |
-| P3 | P3-11 | `cdp-lib.mjs` 的 `send` 补超时与 `onclose`、重试统一 | L-12 | 不需要 | ⬜ |
+| P3 | P3-11 | `cdp-lib.mjs` 的 `send` 补超时与 `onclose`、重试统一 | L-12 | 不需要 | 🔄 |
 | P3 | P3-12 | `apps/docs/tsconfig.json` 的 `exclude` 补 `.next` | L-6 | 不需要 | ✅ |
 | P3 | P3-13 | README 双语不对称项对齐 + 零参签名修正 | A-1 + A-2 | 不需要 | ✅ |
 | P3 | P3-14 | `AGENTS.md` / `CONTRIBUTING.md` 的自相矛盾与 CI 措辞 | A-3 + A-4 | 不需要 | ✅ |
@@ -1368,7 +1368,7 @@ if (rel.startsWith('..') || isAbsolute(rel)) return 403
 
 ---
 
-### - [ ] P3-11 · `cdp-lib.mjs` 的 `send` 补超时与 `onclose`、重试统一
+### - [~] P3-11 · `cdp-lib.mjs` 的 `send` 补超时与 `onclose`、重试统一
 
 **来源**：L-12（低）
 
@@ -1399,6 +1399,11 @@ if (rel.startsWith('..') || isAbsolute(rel)) return 403
 ```
 
 - `pnpm lint` 应绿；7 个 acceptance 脚本能正常跑完。
+
+2026-12-05 本地进展：`connectPage` 已内置 30×500ms 重试；`send` 增加 30s 默认超时、
+`ws.onerror` / `ws.onclose` 统一拒绝 pending 并带 method 名；`cdp-measure.mjs` 私有连接实现
+已删除并复用公共库。Node 语法检查、lint 与 fake WebSocket 探针（重试 / 响应 / 超时 / onclose）
+均通过。实机 Chrome 验收待维护者授权启动服务后执行，暂标 `[~]`。
 
 **changeset**：**不需要**。
 

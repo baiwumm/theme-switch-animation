@@ -28,6 +28,7 @@ export default tseslint.config(
         fetch: 'readonly',
         process: 'readonly',
         setTimeout: 'readonly',
+        clearTimeout: 'readonly',
         URL: 'readonly',
         WebSocket: 'readonly',
         performance: 'readonly',
