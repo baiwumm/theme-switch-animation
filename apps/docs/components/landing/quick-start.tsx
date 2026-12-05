@@ -87,18 +87,21 @@ const { triggerRef, toggleTheme, isDark, finished } = useThemeAnimation<HTMLButt
   animationType: ThemeAnimationType.CIRCLE,
   duration: 750,
 })
+const setTrigger = (el: unknown) => {
+  triggerRef.value = (el as HTMLButtonElement | null) ?? null
+}
 </script>
 
 <template>
-  <!-- 模板 ref 需函数形式桥接（SFC :ref 要求 VNodeRef） -->
-  <button :ref="(el) => (triggerRef = el)" @click="toggleTheme">
+  <!-- 模板 ref 需函数形式桥接，并写入 composable 的 triggerRef.value -->
+  <button :ref="setTrigger" @click="toggleTheme">
     {{ isDark ? '🌙' : '☀️' }}
   </button>
 </template>`,
   },
   {
     id: 'nuxt',
-    lang: 'ts' as const,
+    lang: 'vue' as const,
     label: 'Nuxt',
     Icon: NuxtIcon,
     iconClass: '',
@@ -111,8 +114,18 @@ export default defineNuxtConfig({
 })
 
 <!-- 组件内无需 import，且自带完整类型提示 -->
+<script setup lang="ts">
+const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>({
+  animationType: ThemeAnimationType.CIRCLE,
+  duration: 750,
+})
+const setTrigger = (el: unknown) => {
+  triggerRef.value = (el as HTMLButtonElement | null) ?? null
+}
+</script>
+
 <template>
-  <button :ref="(el) => (triggerRef = el)" @click="toggleTheme">
+  <button :ref="setTrigger" @click="toggleTheme">
     {{ isDark ? '🌙' : '☀️' }}
   </button>
 </template>`,
