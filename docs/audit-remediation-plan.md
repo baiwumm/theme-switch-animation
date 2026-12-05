@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**9 / 39 项已完成**（P0 全部完成，P1-2、P1-3、P1-4、P1-5）
+- **当前状态**：**10 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6）
 
 ---
 
@@ -84,7 +84,7 @@
 | P1 | P1-3 | 降级路径 `finished` 补错误处理（同步抛错转 rejection） | M-1 | patch | ✅ |
 | P1 | P1-4 | `animationType` / `easing` 加输入校验 + 修正 `SECURITY.md` | M-2 | patch | ✅ |
 | P1 | P1-5 | `waitForThemeSync` 收紧观察属性与判定条件 | M-3 | patch | ✅ |
-| P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ⬜ |
+| P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ✅ |
 | P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ⬜ |
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ⬜ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ⬜ |
@@ -653,7 +653,7 @@ return { animated: false, finished }
 
 ---
 
-### - [ ] P1-6 · React / Vue 适配层在模式切换时停止 `observeThemeClass`
+### - [x] P1-6 · React / Vue 适配层在模式切换时停止 `observeThemeClass`
 
 **来源**：M-4（中等）
 

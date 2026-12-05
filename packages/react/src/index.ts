@@ -112,15 +112,15 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
   }, [])
 
   // 非受控模式：以 html class 为事实源镜像状态（同页多实例 + 跨标签页 storage 同步）。
-  // darkClassName 在挂载时锁定；模式后续变受控时立即停止镜像，isDark 来源让位外部。
+  // darkClassName 在挂载时锁定；模式变受控时由 effect cleanup 停止观察，isDark 让位外部。
   useEffect(() => {
-    if (resolveMode(optionsRef.current) === 'controlled') return () => {}
+    if (mode === 'controlled') return
     return observeThemeClass(
       document,
       resolveAnimationOptions(optionsRef.current).darkClassName,
       setUncontrolledIsDark,
     )
-  }, [])
+  }, [mode])
 
   const toggleTheme = useCallback(() => {
     const current = optionsRef.current

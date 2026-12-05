@@ -1,4 +1,4 @@
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import {
@@ -101,20 +101,34 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
   }
 
   let stopObserving: (() => void) | undefined
+  let stopWatchingMode: (() => void) | undefined
 
   // 挂载恢复仅限非受控语义；受控模式下 class 与 localStorage 归外部所有
   onMounted(() => {
-    if (mode.value === 'controlled') return
     const className = resolveAnimationOptions(options).darkClassName
-    const restored = syncThemeOnMount(document, className)
-    if (restored !== null) uncontrolledIsDark.value = restored
-    // 非受控模式以 html class 为事实源：同页多实例 + 跨标签页（storage）切换同步镜像
-    stopObserving = observeThemeClass(document, className, (dark) => {
-      uncontrolledIsDark.value = dark
-    })
+    if (mode.value !== 'controlled') {
+      const restored = syncThemeOnMount(document, className)
+      if (restored !== null) uncontrolledIsDark.value = restored
+    }
+
+    // 非受控模式以 html class 为事实源；模式切换时先停止旧观察器，避免受控 isDark
+    // 与非受控镜像互相覆盖。watch 与观察器都在 unmount 时统一停止。
+    const syncObserver = () => {
+      stopObserving?.()
+      stopObserving = undefined
+      if (mode.value === 'controlled') return
+      stopObserving = observeThemeClass(document, className, (dark) => {
+        uncontrolledIsDark.value = dark
+      })
+    }
+    syncObserver()
+    stopWatchingMode = watch(mode, syncObserver)
   })
 
-  onUnmounted(() => stopObserving?.())
+  onUnmounted(() => {
+    stopWatchingMode?.()
+    stopObserving?.()
+  })
 
   function toggleTheme(): void {
     const resolved = resolveAnimationOptions(options)

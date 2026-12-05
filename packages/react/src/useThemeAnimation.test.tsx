@@ -372,6 +372,19 @@ describe('useThemeAnimation（非受控模式）', () => {
       proc.env.NODE_ENV = original
     })
 
+    it('非受控转受控：停止 observeThemeClass，避免双模式镜像互相覆盖', () => {
+      const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
+      try {
+        const { rerender } = render(<ThemeButton />)
+        expect(disconnect).not.toHaveBeenCalled()
+
+        rerender(<ThemeButton options={{ isDark: false, onChange: () => {} }} />)
+        expect(disconnect).toHaveBeenCalledTimes(1)
+      } finally {
+        disconnect.mockRestore()
+      }
+    })
+
     it('契约完整或都缺省时不告警；生产环境不告警', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const proc = (globalThis as unknown as { process: { env: { NODE_ENV?: string } } }).process

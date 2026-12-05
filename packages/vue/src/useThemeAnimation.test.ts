@@ -311,6 +311,25 @@ describe('useThemeAnimation（Vue composable）', () => {
       wrapper.unmount()
     })
 
+    it('非受控转受控：停止 observeThemeClass，避免双模式镜像互相覆盖', async () => {
+      const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
+      try {
+        const { Host, options } = makeHost()
+        document.body.innerHTML = '<div id="app"></div>'
+        const wrapper = mount(Host, { attachTo: '#app' })
+        await flush()
+        expect(disconnect).not.toHaveBeenCalled()
+
+        options.isDark = true
+        options.onChange = () => {}
+        await flush()
+        expect(disconnect).toHaveBeenCalledTimes(1)
+        wrapper.unmount()
+      } finally {
+        disconnect.mockRestore()
+      }
+    })
+
     it('动态模式切换：先非受控运行，响应式补上 isDark + onChange → 行为与 isDark 来源随新模式走', async () => {
       installFakeViewTransition({ autoRun: true })
       const { Host, options } = makeHost()
