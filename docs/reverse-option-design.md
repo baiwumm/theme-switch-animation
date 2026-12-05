@@ -57,13 +57,9 @@ reverse?: boolean | 'auto'
 | `true` | 总是反向 |
 | `'auto'` | **切暗正向、切亮反向** |
 
-**为什么必须是三态**：`orchestrate.ts:170` 现在是
-
-```ts
-const revertDirection = isRevert ? (toDark ? 'expand' : 'collapse') : undefined
-```
-
-即 `CIRCLE_REVERT` 的观感是"跟随切换方向"，不是"总是反向"。布尔的两个值里没有一个能复刻它——
+**为什么必须是三态**：`orchestrate.ts` 的 `runThemeTransition` 在 `reverse: 'auto'` 时按 `toDark`
+选择展开或收起（洞式分支由 `holeGeometry` 承担）。`CIRCLE_REVERT` 的观感是"跟随切换方向"，
+不是"总是反向"。布尔的两个值里没有一个能复刻它——
 `true` 会让切暗时也收起，`false` 就等于 `CIRCLE`。所以 `'auto'` 不是锦上添花，
 它是"能不能删掉 `CIRCLE_REVERT`"的唯一出路。
 
@@ -134,8 +130,8 @@ const revertDirection = isRevert ? (toDark ? 'expand' : 'collapse') : undefined
 **PR4 不要误删的东西**：`CircleHoleGeometry` / `getCircleRevertHoleGeometry` / `buildHoleAnimationCSS` /
 `HOLE_RADIUS_VAR` 这套洞式机制**不是要删的**——PR1 里 `CIRCLE + reverse` 正是靠它工作，
 而且 §3 说要把它从"硬编码 radial"泛化成接收任意反色蒙版。删的是**类型**，留的是**机制**。
-实测这套机制的非测试引用只散在 `masks.ts` / `styles.ts` / `orchestrate.ts` 三个文件加 `index.ts` 导出，
-收敛面很小。
+其中 `buildHoleAnimationCSS` 是 `styles.ts` 的内部函数，**未从公开入口导出**，不要按文档名直接 import。
+实测这套机制的非测试引用只散在 `masks.ts` / `styles.ts` / `orchestrate.ts` 三个文件，收敛面很小。
 
 ~~deprecated 期至少跨一个 minor，给用户迁移窗口；不要在同一版本里既加又删。~~ —— **未执行**：PR4 落地时需求方改为加删同版本 + 迁移文档兜底（见头部偏差 ③ 与 §1 决策 7），0.4.0 实际即一起删。
 
