@@ -32,6 +32,7 @@
   "sideEffects": false,
   "peerDependencies": {
     "@nuxt/kit": ">=3",
+    "@nuxt/schema": ">=3",
     "react": ">=18",
     "react-dom": ">=18",
     "vue": ">=3"
@@ -47,6 +48,9 @@
       "optional": true
     },
     "@nuxt/kit": {
+      "optional": true
+    },
+    "@nuxt/schema": {
       "optional": true
     }
   },

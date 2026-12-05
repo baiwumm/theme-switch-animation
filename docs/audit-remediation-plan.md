@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**10 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6）
+- **当前状态**：**11 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2）
 
 ---
 
@@ -86,7 +86,7 @@
 | P1 | P1-5 | `waitForThemeSync` 收紧观察属性与判定条件 | M-3 | patch | ✅ |
 | P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ✅ |
 | P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ⬜ |
-| P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ⬜ |
+| P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ⬜ |
 | P2 | P2-4 | 修正文档与注释的脱节（roadmap / masks.ts / jsdom 30 / 参数计数） | M-10 | 不需要 | ⬜ |
 | P2 | P2-5 | `apps/docs` 分步开启 `strict` | M-11 | 不需要 | ⬜ |
@@ -749,7 +749,7 @@ pnpm test:acceptance    # 应稳定绿，且 cdp-measure 的 timeouts 分布被�
 
 ---
 
-### - [ ] P2-2 · 补 `@nuxt/schema` 为 optional peerDependency
+### - [x] P2-2 · 补 `@nuxt/schema` 为 optional peerDependency
 
 **来源**：M-7（中等）
 
