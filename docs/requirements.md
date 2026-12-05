@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.25（开启 GitHub Code scanning + 依赖批聚合合并；见 §10 修订记录） |
+| 版本 | v1.26（审计整改：存档文档现状描述校准；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
@@ -98,7 +98,7 @@ theme-switch-animation/                  # 仓库名 = 包名
 - **Nuxt 需要独立 `/nuxt` 子路径**：模块入口 `dist/nuxt.mjs`，旁边保留 `dist/nuxt-runtime/composables/` 目录（`addImportsDir` 指向目录，不是单文件）。
 - `ThemeAnimationType` 用 `const` 对象 + `as const`，不用 TS `enum`（Nuxt 自动导入扫描命名导出，`const` 对象对打包和 `isolatedModules` 更稳）。
 - 技术栈：pnpm workspace + tsup（构建）+ vitest（单测）+ Playwright（e2e）+ changesets（版本发布）。
-- `engines` 字段（v1.2 新增，v1.3 澄清）：面向**发布产物的消费环境**——`engines.node >= 18`、`engines.pnpm >= 9`（构建产物为 es2020 ESM，Node 18 消费者可正常使用）。**参与本仓库开发**（跑测试与构建）需要 Node >= 22.13，这是 pnpm 11 / vitest 5 / jsdom 30 工具链的最低要求，在 `AGENTS.md` 注明，不写进 `engines`。
+- `engines` 字段（v1.2 新增，v1.3 澄清）：面向**发布产物的消费环境**——`engines.node >= 18`、`engines.pnpm >= 9`（构建产物为 es2020 ESM，Node 18 消费者可正常使用）。**参与本仓库开发**（跑测试与构建）需要 Node >= 22.13，这是 pnpm 11 / vitest 5 / jsdom 31 工具链的最低要求，在 `AGENTS.md` 注明，不写进 `engines`。
 
 ## 5. API 设计
 
@@ -259,7 +259,7 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 - **SCAN**：单层满铺（`no-repeat`），实心段之后跟一条 12px、α=0.4 的前缘光束 + 4px 渐隐尾（`SCAN_BAND_WIDTH_PX` / `SCAN_BAND_ALPHA` / `SCAN_FADE_WIDTH_PX`）；`to = 推进轴全长 + 光束总宽`，保证末帧实心段盖满视口、光束整体扫出画面（覆盖余量同 CIRCLE 的哲学）。
 - **QR_GRID**：百叶窗的二维版——"列约束 ∩ 行约束"两条渐变以 `mask-composite: intersect` 求交，交集即每格一个方块（格距 `QR_GRID_CELL_PX` = 64，软边比例同 BLINDS）；推进轴层从格子起始边生长、垂直轴层从格子中心对称生长，`direction` 决定锚定方位（LTR 左上 / RTL 右上 / TTB 顶边中点 / BTT 底边中点）。双层交集写在 `@supports (mask-composite: intersect)` 内，不支持的引擎落回基线的推进轴单层条带（观感同百叶窗），状态始终正确；**不写 `-webkit-mask-composite`**——仅支持旧语法的引擎落入基线即可，避免新旧两套 composite 关键字的级联歧义。
 - **RIPPLE（v1.7，环带前缘）**：属性驱动揭开族的第四个成员，复用 `REVEAL_VAR` 与 `buildRevealAnimationCSS` 的静止蒙版盒子（`styles.ts` 零改动），差别只在渐变换成 `radial-gradient` 且**波源中心写进 `mask-image` 串**（同 `CIRCLE + reverse` 洞式的写法）——它是该族里唯一消费 `ref` 几何的类型。环带以波长 `waveWidth`（默认 18，合法区间 `[8, 60]`）为格：实心水面止于 `R − 1×W`，其后波峰落在整数格、波谷落在半整数格，主峰 α = `RIPPLE_CREST_ALPHA`(0.5)，余波按 0.55 逐圈相乘共 `RIPPLE_TRAIL_COUNT`(2) 圈（α 0.275 / 0.151）。波峰用部分 α 而非 >1：蒙版 α 就是新截图层的不透明度，半幅环带叠在完整垫底的旧层上即透亮的水线。`to = 2.1 × maxRadius + (TRAIL + 0.5) × W`，末帧实心段仍远超视口最远角（覆盖约束同其余类型）。`from = 0` 时实心段落在负半径，靠渐变规范的 stop 单调化夹成 0 长度——起始帧只剩中心一圈极淡水纹，不提前漏出新主题（无头 Chrome 冻结半径截图已核）。
-- **CLOCK_SWEEP / FAN（v1.8，角度驱动族）**：与 RIPPLE 同一套静止蒙版盒子，只是动画量从 `<length>` 换成 `<angle>`、渐变换成 conic。**注册属性必须另起一名** `SWEEP_VAR`（`--theme-switch-sweep`）——`@property` 的 syntax 一经注册不可改，与 `<length>` 的 `REVEAL_VAR` 同名属非法注册；为此 `buildRevealAnimationCSS` 不再把 px / `<length>` 写死，改按 `RevealMaskSpec.varName` / `unit` 出 syntax 与值后缀（px 族输出逐字节不变）。**conic 覆盖的是角度而不是面积**：从轴心出发的任意射线都有颜色，扫满一周即盖住整平面，不需要 CIRCLE 家族"终半径够到视口最远角"的那套计算；CSS conic 的 `0deg` 就是 12 点方向、顺时针为正，做时钟擦除不需要角度偏移。`CLOCK_SWEEP` 是单层 conic + 12° 前缘软尾（`CLOCK_SWEEP_TAIL_DEG`），`to = 360 + 12`。`FAN` 用 `repeating-conic-gradient`，周期 `step = 360 / bladeCount`、`to = step`；**叶片是硬边**——软尾会在每个周期末留下渐变淡出，末帧必留一条永不闭合的缝，违反覆盖约束，`bladeCount` 限整数同理。命名：观感是"扇叶从各自起始边旋开"，不是相机光圈的"中央孔径收缩"（后者要半径维度，conic 表达不了），故定名 `FAN` 而非 `IRIS`。旋转方向（顺 / 逆）本轮**有意未开放**：options 里"仅某类型生效"的局部参数已占 5 个，再加第 6 个性价比低；真要加，首选让方向跟随 `toDark`（复用 `reverse: 'auto'` 的编排、零新参数），次选复用 `direction` 的 `ltr`/`rtl`，最差才是新选项。
+- **CLOCK_SWEEP / FAN（v1.8，角度驱动族）**：与 RIPPLE 同一套静止蒙版盒子，只是动画量从 `<length>` 换成 `<angle>`、渐变换成 conic。**注册属性必须另起一名** `SWEEP_VAR`（`--theme-switch-sweep`）——`@property` 的 syntax 一经注册不可改，与 `<length>` 的 `REVEAL_VAR` 同名属非法注册；为此 `buildRevealAnimationCSS` 不再把 px / `<length>` 写死，改按 `RevealMaskSpec.varName` / `unit` 出 syntax 与值后缀（px 族输出逐字节不变）。**conic 覆盖的是角度而不是面积**：从轴心出发的任意射线都有颜色，扫满一周即盖住整平面，不需要 CIRCLE 家族"终半径够到视口最远角"的那套计算；CSS conic 的 `0deg` 就是 12 点方向、顺时针为正，做时钟擦除不需要角度偏移。`CLOCK_SWEEP` 是单层 conic + 12° 前缘软尾（`CLOCK_SWEEP_TAIL_DEG`），`to = 360 + 12`。`FAN` 用 `repeating-conic-gradient`，周期 `step = 360 / bladeCount`、`to = step`；**叶片是硬边**——软尾会在每个周期末留下渐变淡出，末帧必留一条永不闭合的缝，违反覆盖约束，`bladeCount` 限整数同理。命名：观感是"扇叶从各自起始边旋开"，不是相机光圈的"中央孔径收缩"（后者要半径维度，conic 表达不了），故定名 `FAN` 而非 `IRIS`。旋转方向（顺 / 逆）本轮**有意未开放**：options 里"仅某类型生效"的局部参数已占 6 个（`blurAmount` / `slatWidth` / `cellSize` / `cellShape` / `waveWidth` / `bladeCount`），再加新参数性价比低；真要加，首选让方向跟随 `toDark`（复用 `reverse: 'auto'` 的编排、零新参数），次选复用 `direction` 的 `ltr`/`rtl`，最差才是新选项。
 - **CURTAIN（v1.9，中线对开；v1.15 接入 `direction`）**：px 驱动族的第四个成员，落在现成的 `isRevealAnimationType` / `getRevealMaskSpec` 分发里。蒙版是单层满铺的"从中心向两侧对称生长"三段渐变（`transparent calc(50% - r/2 - f)` / `#000 calc(50% - r/2) calc(50% + r/2)` / `transparent calc(50% + r/2 + f)`），与 QR_GRID 的垂直轴层同构（共用 `centerBandGradient`）。软边固定 `CURTAIN_FEATHER_PX` = 24，`to = 开合轴全长 + 2 × 软边`——两条软边都要推出画面才算盖满。**v1.15 起 `direction` 映射开合轴**：`ltr`/`rtl` → 90deg 水平（`to` = 视口宽 + 2f，观感一致——中线对称没有左右之分）；`ttb`/`btt` → 180deg **垂直幕布**（`to` = 视口高 + 2f）。默认 `ltr` 下注入 CSS 与 v1.14 逐字节一致。`reverse` 的两层板随轴切换（垂直轴 = 上板 180deg + 下板 0deg，`to` = 半高 + f）。**消费触发点仍然为否**。起始帧 `r = 0` 时实心段零宽、两侧各留一条软边，表现为中缝先透出一道光，是幕布观感的一部分而非缺陷（同 RIPPLE 起始帧的中心淡纹；探针取证口径 = 带外零漏光 + 透光点全部落在中缝带内）。
 - **`reverse` 选项（v1.10，跨类型；v1.13 起 `CIRCLE` 的收起形态也由它承担）**：语义是**蒙版求补 + 动画反向**，不是新写一套动画——正向是"实心段长到盖满"，反向是"洞收缩到 0"，两者都必须在末帧达到"新层完全不透明"，只是证明方向相反（约束 2 换了一道验证）。`CIRCLE` 复用洞式生成器 `buildHoleAnimationCSS`（`HOLE_RADIUS_VAR` + 静止蒙版盒子），`orchestrate.ts` 里一个 `collapse` 判定决定是否走反向：`reverse: true` 恒收起，`reverse: 'auto'` 在 `!toDark` 时收起（`toDark` 取显式传入的 `nextIsDark`，缺省时从转场前 `<html>` 类名推导——toggle 后必为取反；无点击奇偶等隐藏状态）。**必须是三态而不是布尔**：0.3.x 的 `CIRCLE_REVERT` 语义是"跟随切换方向"，布尔的两个值都不等于它，用布尔就删不掉那个类型、只会多出一个语义重叠的选项。v1.13 按此把 `CIRCLE_REVERT` 删除（连带 `styles.ts` 里 V1.5 那条"挂旧截图层 + `z-index: 1`"的路径——V1.6 起已被洞式取代、当时就不再是默认）。**单次点击内"收起 → 扩散"两段不可行**：收起结束时屏幕已是新主题，紧随的扩散圆与背景重合不可见（transform 整页缩放与双层蒙版两种实现试错后，与需求方确认本方案）。`BLINDS` / `SCAN` / `QR_GRID` **有意不接入**：`direction` 已占那根轴，两轴表达同一件事会留下重复组合。逐类型接入判据与分期见 `docs/reverse-option-design.md`。
 - **`reverse` 的接入面：`CIRCLE` / `FAN` / `RIPPLE` / `CLOCK_SWEEP` / `CURTAIN`（v1.10–v1.12）+ `SQUARE` / `RECTANGLE` / `CIRCLE_BLUR`（v1.14）+ `DIAMOND`（v1.16）+ `TRIANGLE`（v1.23）+ `HEXAGON`（v1.24）共 11 个，为什么不是全部**：设计阶段写过"形状族反色成本≈0"，实现前反证，**不成立**；v1.23 预检又把 v1.14 / v1.16 时记的「斜线轮廓无静止盒子绕路」修正为**凸 vs 凹**分界（见下第三条）。
@@ -312,6 +312,10 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 11. **发布清单**：`npm pack` 内容 = dist（含 nuxt-runtime 目录）+ LICENSE + README；四个子路径（`.` / `./react` / `./vue` / `./nuxt`）exports 均可解析。
 
 ## 10. 修订记录
+
+### v1.26（2026-12-05）
+
+1. **审计整改 P2-4：存档文档的现状描述校准**：`docs/animation-roadmap.md` 的 §3 是候选池执行存档，本次只更新其中仍描述“当前行为”的两行——CURTAIN 自 v1.15 起消费 `direction` 控制开合轴、`reverse` 实际接入面为 11 类；各候选的历史状态与撤回结论不改写。同步修正 `masks.ts` 中仍称 CURTAIN 未接入 reverse 的旧注释、正文与 CI 注释里的 jsdom 30（现为 31）、以及类型专属参数计数（现为 6）。历史修订记录保持原样，本次校准另记于此。
 
 ### v1.25（2026-11-23）
 
@@ -580,4 +584,4 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ---
 
-**当前状态（2026-11-23）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 均已发布**，npm `latest = 0.7.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类）。本文档随实现推进到 v1.25。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论、真机缩放与 Safari/iOS 反馈排查）见 `docs/next-steps.md`。
+**当前状态（2026-12-05）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 均已发布**，npm `latest = 0.7.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类）。本文档随实现推进到 v1.26。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论、真机缩放与 Safari/iOS 反馈排查）见 `docs/next-steps.md`。

@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 开发工具链（pnpm 11 / vitest 5 / jsdom 30 / eslint 10）最低要求 Node 22.13；
+        # 开发工具链（pnpm 11 / vitest 5 / jsdom 31 / eslint 10）最低要求 Node 22.13；
         # package.json 的 engines.node >= 18 描述的是发布产物的消费者环境。
         node: [22, 24]
     steps:

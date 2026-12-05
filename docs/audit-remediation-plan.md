@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**12 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2、P2-3）
+- **当前状态**：**13 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4）
 
 ---
 
@@ -88,7 +88,7 @@
 | P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ⬜ |
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ✅ |
-| P2 | P2-4 | 修正文档与注释的脱节（roadmap / masks.ts / jsdom 30 / 参数计数） | M-10 | 不需要 | ⬜ |
+| P2 | P2-4 | 修正文档与注释的脱节（roadmap / masks.ts / jsdom 31 / 参数计数） | M-10 | 不需要 | ✅ |
 | P2 | P2-5 | `apps/docs` 分步开启 `strict` | M-11 | 不需要 | ⬜ |
 | P2 | P2-6 | 1.77MB 字体加 preload（+ 中期拆子集） | M-12 | 不需要 | ⬜ |
 | P2 | P2-7 | 文档站两处 JS 平滑滚动遵守 `prefers-reduced-motion` | M-13 | 不需要 | ⬜ |
@@ -834,7 +834,7 @@ node -e "require('theme-switch-animation')"                        # 同上
 
 ---
 
-### - [ ] P2-4 · 修正文档与注释的脱节（roadmap / masks.ts / jsdom 30 / 参数计数）
+### - [x] P2-4 · 修正文档与注释的脱节（roadmap / masks.ts / jsdom 31 / 参数计数）
 
 **来源**：M-10（中等）
 
@@ -874,7 +874,7 @@ node -e "require('theme-switch-animation')"                        # 同上
 
 **验证方式**
 
-- `grep -rn "jsdom 30" docs/ .github/` 应零命中；
+- 现行 `docs/requirements.md` 正文与 `.github/workflows/ci.yml` 不得再出现 `jsdom 30`；`docs/archive/`、本计划及 §10 历史记录中的原始措辞按“历史事实不改写”原则保留；
 - 读上述行号确认与实现一致；
 - `pnpm lint`（`masks.ts` 注释改动）应绿。
 

@@ -1084,9 +1084,9 @@ export function isSweepAnimationType(type: ThemeAnimationType): boolean {
  * 显出、向起始边收拢。构造是**正向串取补 + 区间反向**（`--sweep` 从 step 收到 0）。
  *
  * 之所以只有 FAN 能这么做：它是硬边（无羽化），透明带塌到零宽时 `transparent` 与 `#000`
- * 两组 stop 同时归位到 0deg，末帧不留任何残留。CURTAIN 那种带软边的对称带做不到——
- * 两条斜坡在带子塌零时必然交叉出一个凹陷，实测末帧留一条约 38px 的居中半透明带，
- * 违反"末帧必须完全覆盖"，所以 CURTAIN 不接入 reverse（见 docs/animation-roadmap.md §4）。
+ * 两组 stop 同时归位到 0deg，末帧不留任何残留。CURTAIN 早期单渐变尝试曾因两条斜坡
+ * 在带子塌零时交叉出凹陷而失败；现实现已改为两层 add 构造并接入 reverse，
+ * 末帧覆盖由专项测试与像素取证保证（见 docs/animation-roadmap.md §4）。
  */
 export function getFanReverseRevealSpec(center: Point, bladeCount: number): RevealMaskSpec {
   const v = `var(${SWEEP_VAR})`
