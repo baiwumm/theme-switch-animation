@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm -w run build && vite",
-    "build": "vite build",
+    "build": "pnpm -w run build && vite build",
     "preview": "pnpm -w run build && vite preview",
     "typecheck": "tsc --noEmit"
   },

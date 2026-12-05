@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**28 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1、P3-2、P3-4 ~ P3-7、P3-9、P3-10、P3-12 ~ P3-15）
+- **当前状态**：**29 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1、P3-2、P3-4 ~ P3-7、P3-9、P3-10、P3-12 ~ P3-16）
 
 ---
 
@@ -108,7 +108,7 @@
 | P3 | P3-13 | README 双语不对称项对齐 + 零参签名修正 | A-1 + A-2 | 不需要 | ✅ |
 | P3 | P3-14 | `AGENTS.md` / `CONTRIBUTING.md` 的自相矛盾与 CI 措辞 | A-3 + A-4 | 不需要 | ✅ |
 | P3 | P3-15 | `docs/reverse-option-design.md` 的死引用与非导出名 | A-5 | 不需要 | ✅ |
-| P3 | P3-16 | `playgrounds/{react,vue}` 的 `build` 补 `pnpm -w run build` | A-7 | 不需要 | ⬜ |
+| P3 | P3-16 | `playgrounds/{react,vue}` 的 `build` 补 `pnpm -w run build` | A-7 | 不需要 | ✅ |
 | P3 | P3-17 | `playgrounds/next/tsconfig.json` 的死 `paths` | A-8 | 不需要 | ⬜ |
 | P3 | P3-18 | `apps/docs` 的 `preview` 脚本固定 `serve` 版本 | A-9 | 不需要 | ⬜ |
 | P3 | P3-19 | `.gitattributes` 补二进制后缀前瞻条目 | A-10 | 不需要 | ⬜ |
@@ -1505,7 +1505,7 @@ if (rel.startsWith('..') || isAbsolute(rel)) return 403
 
 ---
 
-### - [ ] P3-16 · `playgrounds/{react,vue}` 的 `build` 补 `pnpm -w run build`
+### - [x] P3-16 · `playgrounds/{react,vue}` 的 `build` 补 `pnpm -w run build`
 
 **来源**：A-7（建议）
 
