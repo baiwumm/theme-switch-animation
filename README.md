@@ -80,6 +80,8 @@ than 300 ms.
 
 ```vue
 <script setup lang="ts">
+import { ThemeAnimationType, useThemeAnimation } from 'theme-switch-animation/vue'
+
 const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>({
   animationType: ThemeAnimationType.CIRCLE,
 })

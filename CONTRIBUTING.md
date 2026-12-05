@@ -15,7 +15,7 @@ Requirements: Node ≥ 22.13 and pnpm (version pinned by the `packageManager` fi
 ```bash
 pnpm install
 pnpm lint        # eslint（packages / scripts / playgrounds）
-pnpm typecheck   # tsc --noEmit（packages/*/src）
+pnpm typecheck   # tsc --noEmit（packages/*/src + 工程配置）
 pnpm test        # vitest（测试与源码同目录）
 pnpm build       # tsup + nuxt runtime 拷贝
 ```

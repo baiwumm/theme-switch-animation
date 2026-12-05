@@ -100,8 +100,9 @@ const { ref, toggleTheme } = useThemeAnimation({
 
 ```vue
 <script setup lang="ts">
-// useThemeAnimation / ThemeAnimationType 由包内导出；Nuxt 下由模块自动导入
-const { triggerRef, toggleTheme, isDark, finished } = useThemeAnimation<HTMLButtonElement>({
+import { ThemeAnimationType, useThemeAnimation } from 'theme-switch-animation/vue'
+
+const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>({
   animationType: ThemeAnimationType.CIRCLE,
 })
 </script>
