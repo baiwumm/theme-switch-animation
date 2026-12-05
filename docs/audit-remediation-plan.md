@@ -89,7 +89,7 @@
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ✅ |
 | P2 | P2-4 | 修正文档与注释的脱节（roadmap / masks.ts / jsdom 31 / 参数计数） | M-10 | 不需要 | ✅ |
-| P2 | P2-5 | `apps/docs` 分步开启 `strict` | M-11 | 不需要 | ⬜ |
+| P2 | P2-5 | `apps/docs` 分步开启 `strict` | M-11 | 不需要 | 🔄 |
 | P2 | P2-6 | 1.77MB 字体加 preload（+ 中期拆子集） | M-12 | 不需要 | ✅ |
 | P2 | P2-7 | 文档站两处 JS 平滑滚动遵守 `prefers-reduced-motion` | M-13 | 不需要 | ✅ |
 | P2 | P2-8 | 画廊 22 个 `radiogroup` 补 accessible name | M-14 | 不需要 | ✅ |
@@ -887,7 +887,7 @@ node -e "require('theme-switch-animation')"                        # 同上
 
 ---
 
-### - [ ] P2-5 · `apps/docs` 分步开启 `strict`
+### - [~] P2-5 · `apps/docs` 分步开启 `strict`
 
 **来源**：M-11（中等）
 
@@ -919,6 +919,9 @@ node -e "require('theme-switch-animation')"                        # 同上
 
 - `pnpm -C apps/docs typecheck`（只读，不需要 dev server）；
 - 记录开启后的诊断数量到本条目下，供后续决策。
+
+2026-12-05 探针：开启 `strictNullChecks: true` 后 `pnpm -C apps/docs typecheck` exit 0，
+诊断数量 **0**。是否继续开启完整 `strict` 由维护者决策；本提交只保留探针开关与记录。
 
 **changeset**：**不需要**——`apps/docs` 不进发布包。
 
