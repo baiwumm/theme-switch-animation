@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { preload } from 'react-dom'
 import { BackToTop } from '@/components/back-to-top'
 import { ThemeProvider } from '@/components/provider/theme-provider'
 import { SITE_INFO } from '@/constants/site'
@@ -50,6 +51,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  // React 19 的资源提示 API 会去重并 hoist 到 head；比手写 link 更适合静态导出。
+  preload('/fonts/maple-mono-cn-regular.woff2', {
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous',
+  })
   return (
     // suppressHydrationWarning：next-themes 依 class 方案在首帧前同步改 <html>，属预期不一致
     <html lang="zh-CN" suppressHydrationWarning>
