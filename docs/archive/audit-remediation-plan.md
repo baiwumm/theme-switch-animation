@@ -1,13 +1,12 @@
 # 审计整改开发计划（2026-12-04 审计）
 
-> **活文档**：本文件是 [`docs/archive/audit-2026-12-04-report.md`](./archive/audit-2026-12-04-report.md)
+> **已归档（2026-12-05）**：本文件是 [`audit-2026-12-04-report.md`](./audit-2026-12-04-report.md)
 > 的执行清单——审计报告是一次性事实记录、**不随后续修复改写**，修复进度只记在这里。
-> 文件名固定、不带日期或版本号（符合 `AGENTS.md` 的 docs 约定）；全部条目勾完后整体移入
-> `docs/archive/` 并**保留原文件名**（改名断链）。
+> 文件名固定、不带日期或版本号；41 项全部完成后已移入 `docs/archive/` 并**保留原文件名**（改名断链）。
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**40 / 41 项已完成**（P1-1 已完成；P1-7 为推送后新出现的非 tar 告警）
+- **当前状态**：**41 / 41 项已完成**（2026-12-05 全部完成并归档）
 
 ---
 
@@ -85,7 +84,7 @@
 | P1 | P1-4 | `animationType` / `easing` 加输入校验 + 修正 `SECURITY.md` | M-2 | patch | ✅ |
 | P1 | P1-5 | `waitForThemeSync` 收紧观察属性与判定条件 | M-3 | patch | ✅ |
 | P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ✅ |
-| P1 | P1-7 | 修复推送后新出现的非 tar Dependabot 告警 | 2026-12-05 告警刷新 | 不需要 | 🔄 |
+| P1 | P1-7 | 修复推送后新出现的非 tar Dependabot 告警 | 2026-12-05 告警刷新 | 不需要 | ✅ |
 | P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ✅ |
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ✅ |
@@ -698,7 +697,7 @@ effect 的依赖数组是 `[]`。若组件挂载时是非受控、之后父组�
 
 ---
 
-### - [~] P1-7 · 修复推送后新出现的非 tar Dependabot 告警
+### - [x] P1-7 · 修复推送后新出现的非 tar Dependabot 告警
 
 **来源**：2026-12-05 推送 `624be31` 后 Dependabot 刷新。
 
@@ -715,9 +714,9 @@ effect 的依赖数组是 `[]`。若组件挂载时是非受控、之后父组�
 **验证方式**：`pnpm install --frozen-lockfile`、`pnpm why` 确认版本、四件套与
 `verify:package` 全绿；推送后 Dependabot open 告警清零。
 
-2026-12-05 本地进展：override 已落地，`cross-spawn` 7.1.2、`minimatch` 11.0.10、
+2026-12-05 完成：override 已落地，`cross-spawn` 7.1.2、`minimatch` 11.0.10、
 `node-forge` 1.4.4、`terser` 5.51.4；frozen install、四件套、产物校验与 docs build
-全绿。推送后等待 Dependabot 刷新，暂标 `[~]`。
+全绿。推送 `5f65192` 后 CI 双矩阵、CodeQL 与文档部署通过，Dependabot open 告警 **0**。
 
 **changeset**：**不需要**——仅构建期传递依赖。
 
@@ -1710,3 +1709,4 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 | 日期 | 变更 |
 |---|---|
 | 2026-12-04 | 初版：基于 2026-12-04 全仓只读审计报告建立 39 项执行清单（0 / 39 已完成） |
+| 2026-12-05 | 全部完成：39 项原审计任务 + P3-21 文档漂移复核 + P1-7 推送后新告警，共 41/41；CI、CodeQL、文档部署与 Dependabot 告警清零，整体归档 |

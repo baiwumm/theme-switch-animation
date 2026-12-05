@@ -3,7 +3,7 @@
 > **一次性审计报告**（2026-12-04 归档，按 `AGENTS.md` docs 约定放 `docs/archive/`）。
 > 审计全程**只读**：未修改、创建或删除任何文件；未运行任何写盘命令
 > （`pnpm build` / `pnpm install` / `pnpm verify:package` / `pnpm test:acceptance` / 引擎矩阵均未执行）。
-> 配套的开发计划（按优先级排的执行清单）见 [`docs/audit-remediation-plan.md`](../audit-remediation-plan.md)。
+> 配套的开发计划（按优先级排的执行清单）见 [`docs/archive/audit-remediation-plan.md`](./audit-remediation-plan.md)。
 
 - **审计对象**：`theme-switch-animation` @ `9d4205a`（`HEAD == origin/main`）
 - **版本状态**：最新 tag `v0.7.0` 与 `package.json` version 一致；`.changeset/` 无未消费条目
@@ -794,5 +794,5 @@ tag / 版本 / changeset 三重校验当前均可通过。
   - `gh api repos/baiwumm/theme-switch-animation/code-scanning/alerts` → 5 条全非 open
   - `gh api repos/baiwumm/theme-switch-animation/dependabot/alerts` → 10 条 open
   - `gh pr list` → #21 / #22
-- **后续动作**：按 [`docs/audit-remediation-plan.md`](../audit-remediation-plan.md) 逐项执行；
+- **后续动作**：按 [`docs/archive/audit-remediation-plan.md`](./audit-remediation-plan.md) 逐项执行；
   本报告是一次性事实记录，**不随后续修复改写**（修复进度记在计划文档里）。

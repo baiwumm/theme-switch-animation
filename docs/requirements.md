@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.26（审计整改：存档文档现状描述校准；见 §10 修订记录） |
+| 版本 | v1.27（审计整改全部完成并归档；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
@@ -313,6 +313,12 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ## 10. 修订记录
 
+### v1.27（2026-12-05）
+
+1. **2026-12-04 审计整改全部完成并归档**：原计划 39 项 + 最终文档漂移复核 P3-21 + 推送后新告警 P1-7，共 **41/41** 完成；`docs/archive/audit-remediation-plan.md` 已归档并保留原文件名。范围覆盖 Nuxt 运行时声明白名单、`finished` 错误语义、文档与快速开始样例、core 输入校验与受控同步、React/Vue 观察器生命周期、CI 与发布产物断言、文档站 strict/性能/无障碍、验收脚本可信度、CDP 生命周期、缓存 LRU、pnpm/工程配置清理及 Dependabot 告警。**未新增动画类型，未执行发版**；累积 changeset 留待维护者决定消费时机。
+2. **验证与远端结果**：320 个单测、lint/typecheck/build/verify:package、docs typecheck/lint/build、7 个 acceptance 脚本、WebKit/Chrome/Firefox 引擎矩阵均通过；推送后 CI Node 22/24 双矩阵、CodeQL 与 EdgeOne 文档部署通过，Dependabot open 告警清零。P1-7 处理的 `cross-spawn` / `minimatch` / `node-forge` / `terser` 均为构建期传递依赖，发布包零运行时依赖不变。
+3. **文档同步**：README Vue 快速开始补显式导入；AGENTS/CONTRIBUTING 同步根 typecheck 覆盖工程配置；审计报告与计划的归档链接、活文档枚举同步更新。历史审计报告与历史修订记录不改写。
+
 ### v1.26（2026-12-05）
 
 1. **审计整改 P2-4：存档文档的现状描述校准**：`docs/animation-roadmap.md` 的 §3 是候选池执行存档，本次只更新其中仍描述“当前行为”的两行——CURTAIN 自 v1.15 起消费 `direction` 控制开合轴、`reverse` 实际接入面为 11 类；各候选的历史状态与撤回结论不改写。同步修正 `masks.ts` 中仍称 CURTAIN 未接入 reverse 的旧注释、正文与 CI 注释里的 jsdom 30（现为 31）、以及类型专属参数计数（现为 6）。历史修订记录保持原样，本次校准另记于此。
@@ -584,4 +590,4 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ---
 
-**当前状态（2026-12-05）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 均已发布**，npm `latest = 0.7.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类）。本文档随实现推进到 v1.26。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论、真机缩放与 Safari/iOS 反馈排查）见 `docs/next-steps.md`。
+**当前状态（2026-12-05）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 均已发布**，npm `latest = 0.7.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类）。本文档随实现推进到 v1.27。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论、真机缩放与 Safari/iOS 反馈排查）见 `docs/next-steps.md`。
