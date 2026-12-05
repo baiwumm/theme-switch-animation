@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**32 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1、P3-2、P3-4 ~ P3-7、P3-9、P3-10、P3-12 ~ P3-19）
+- **当前状态**：**33 / 39 项已完成**（剩余 6 项需维护者介入或实机验证）
 
 ---
 
@@ -112,7 +112,7 @@
 | P3 | P3-17 | `playgrounds/next/tsconfig.json` 的死 `paths` | A-8 | 不需要 | ✅ |
 | P3 | P3-18 | `apps/docs` 的 `preview` 脚本固定 `serve` 版本 | A-9 | 不需要 | ✅ |
 | P3 | P3-19 | `.gitattributes` 补二进制后缀前瞻条目 | A-10 | 不需要 | ✅ |
-| P3 | P3-20 | 复核 `overrides` 上游是否已放开范围 | A-6 | 不需要 | ⬜ |
+| P3 | P3-20 | 复核 `overrides` 上游是否已放开范围 | A-6 | 不需要 | ✅ |
 
 **统计**：P0 × 5 / P1 × 6 / P2 × 8 / P3 × 20 = **39 项**（覆盖审计报告的 6 严重 + 15 中等 + 12 低
 + 10 建议 = 43 条，合并了三处同源项：S-1+M-9+L-3 → P0-1、A-1+A-2 → P3-13、A-3+A-4 → P3-14）。
@@ -1586,7 +1586,7 @@ if (rel.startsWith('..') || isAbsolute(rel)) return 403
 
 ---
 
-### - [ ] P3-20 · 复核 `overrides` 上游是否已放开范围
+### - [x] P3-20 · 复核 `overrides` 上游是否已放开范围
 
 **来源**：A-6（建议）
 
@@ -1609,6 +1609,10 @@ pnpm install --frozen-lockfile
 pnpm why -w minimatch ; pnpm why -w glob     # 应只剩 11.x / 14.x
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
+
+2026-12-05 复核：`@eslint/config-array@0.23.6` 与最新 `0.23.7` 均已使用 `minimatch ^11.0.5`，
+故移除 `minimatch@10` override；`js-beautify@2.0.3` 仍依赖 `glob ^13.0.6`，保留 `glob@13` override。
+重生成 lockfile 后 `minimatch` 仅 11.0.9、`glob` 仅 14.0.6，frozen install 与四件套均通过。
 
 **changeset**：**不需要**。
 
