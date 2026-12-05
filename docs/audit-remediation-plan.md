@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**24 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1、P3-2、P3-4 ~ P3-7、P3-9、P3-10）
+- **当前状态**：**25 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1、P3-2、P3-4 ~ P3-7、P3-9、P3-10、P3-12）
 
 ---
 
@@ -104,7 +104,7 @@
 | P3 | P3-9 | 根 eslint 末块补 `files` 限定 + `.vue` 归属明确 | L-10 | 不需要 | ✅ |
 | P3 | P3-10 | 三个内置 HTTP server 的路径校验改 `relative()` | L-11 | 不需要 | ✅ |
 | P3 | P3-11 | `cdp-lib.mjs` 的 `send` 补超时与 `onclose`、重试统一 | L-12 | 不需要 | ⬜ |
-| P3 | P3-12 | `apps/docs/tsconfig.json` 的 `exclude` 补 `.next` | L-6 | 不需要 | ⬜ |
+| P3 | P3-12 | `apps/docs/tsconfig.json` 的 `exclude` 补 `.next` | L-6 | 不需要 | ✅ |
 | P3 | P3-13 | README 双语不对称项对齐 + 零参签名修正 | A-1 + A-2 | 不需要 | ⬜ |
 | P3 | P3-14 | `AGENTS.md` / `CONTRIBUTING.md` 的自相矛盾与 CI 措辞 | A-3 + A-4 | 不需要 | ⬜ |
 | P3 | P3-15 | `docs/reverse-option-design.md` 的死引用与非导出名 | A-5 | 不需要 | ⬜ |
@@ -1388,7 +1388,7 @@ if (rel.startsWith('..') || isAbsolute(rel)) return 403
 
 ---
 
-### - [ ] P3-12 · `apps/docs/tsconfig.json` 的 `exclude` 补 `.next`
+### - [x] P3-12 · `apps/docs/tsconfig.json` 的 `exclude` 补 `.next`
 
 **来源**：L-6（低）
 
