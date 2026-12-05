@@ -10,7 +10,14 @@ next-env.d.ts
 .DS_Store
 *.tsbuildinfo
 .workbuddy/
+.freebuff/
+.screenshots/
 out/
+
+# 本地环境变量；保留已入库的模板文件
+.env
+.env*.local
+!.env.example
 
 # verify-engine/verify-firefox-video 运行时报告输出（--keep 或失败时落盘）
 scripts/.verify-engine-out/
