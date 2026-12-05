@@ -8,6 +8,9 @@
  * 用法（需先 `pnpm build` 生成 dist/）：
  *   node scripts/jitter-lab/run.mjs --dsf=1.5 --samples=48
  *   node scripts/jitter-lab/run.mjs --direction=expand --dsf=1
+ *   node scripts/jitter-lab/run.mjs --direction=collapse --mask-direction=rtl --dsf=1
+ *     （`--direction` 只决定起始主题：collapse=暗→亮、expand=亮→暗；
+ *      `--mask-direction` 才是 lab 的蒙版方向：ltr / rtl / ttb / btt）
  *   node scripts/jitter-lab/run.mjs --patch="will-change: mask-size, mask-position;=>"
  *   node scripts/jitter-lab/run.mjs --type=CURTAIN --reverse=false --direction=expand --variant=clean
  *     （`--type` 默认 CIRCLE、`--reverse` 默认 true，即本实验台的原语义；clean 变体去掉文字卡片，
@@ -256,6 +259,13 @@ async function main() {
   const samples = Number(args.samples ?? 48)
   const duration = Number(args.duration ?? 750)
   const direction = String(args.direction ?? 'collapse')
+  if (!['collapse', 'expand'].includes(direction)) {
+    throw new Error(`--direction 仅支持 collapse / expand，收到 ${JSON.stringify(direction)}`)
+  }
+  const maskDirection = args['mask-direction'] === undefined ? undefined : String(args['mask-direction'])
+  if (maskDirection !== undefined && !['ltr', 'rtl', 'ttb', 'btt'].includes(maskDirection)) {
+    throw new Error(`--mask-direction 仅支持 ltr / rtl / ttb / btt，收到 ${JSON.stringify(maskDirection)}`)
+  }
   const gpu = args.gpu === true
   const outDir = args.out ? resolve(String(args.out)) : null
   const appPort = Number(args.port ?? 3199)
@@ -313,7 +323,7 @@ async function main() {
       `(() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); if (!gl) return 'no-webgl'; const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown' })()`,
     )
     console.log(
-      `deviceScaleFactor=${dsf} 方向=${direction} 时长=${duration}ms 样本=${samples} GPU=${gpu ? 'on' : 'off'} 类型=${args.type ?? 'CIRCLE（默认）'} reverse=${args.reverse ?? 'true（默认）'}`,
+      `deviceScaleFactor=${dsf} 起始主题=${direction} 蒙版方向=${maskDirection ?? '默认'} 时长=${duration}ms 样本=${samples} GPU=${gpu ? 'on' : 'off'} 类型=${args.type ?? 'CIRCLE（默认）'} reverse=${args.reverse ?? 'true（默认）'}`,
     )
     console.log(`WebGL renderer: ${glInfo}`)
     if (args.patch.length) console.log(`CSS 补丁: ${args.patch.join(' ; ')}`)
@@ -335,7 +345,7 @@ async function main() {
       await mkdir(outDir, { recursive: true })
       await writeFile(
         join(outDir, 'meta.json'),
-        JSON.stringify({ ...meta, dsf, direction, duration, mode: args.mode ?? 'seek', width, height, patch: args.patch }, null, 2),
+        JSON.stringify({ ...meta, dsf, direction, maskDirection, duration, mode: args.mode ?? 'seek', width, height, patch: args.patch }, null, 2),
       )
     }
 
@@ -350,7 +360,7 @@ async function main() {
     // --type / --reverse 不传时保持本实验台的原语义（CIRCLE + reverse:true 洞式收起）
     const startOpts = [`duration: ${duration}`, `patch: ${patchJson}`, `cssVariant: ${JSON.stringify(args.css ?? null)}`]
     if (args.type) startOpts.push(`animationType: ${JSON.stringify(String(args.type))}`)
-    if (args.direction) startOpts.push(`direction: ${JSON.stringify(String(args.direction))}`)
+    if (maskDirection !== undefined) startOpts.push(`direction: ${JSON.stringify(maskDirection)}`)
     if (args.cellShape) startOpts.push(`cellShape: ${JSON.stringify(String(args.cellShape))}`)
     if (args.cellSize !== undefined) startOpts.push(`cellSize: ${Number(args.cellSize)}`)
     if (args.reverse !== undefined) {
