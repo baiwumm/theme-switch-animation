@@ -22,9 +22,9 @@ export interface WaitForThemeSyncOptions {
 /**
  * 受控模式同步协议（§5.4）：等待外部主题系统把 DOM 真实改写后再让浏览器截图。
  *
- * - 监听 `documentElement` 的 class 与 `data-*` 属性变化（next-themes / color-mode
+ * - 只监听 `documentElement` 的 class 与已知主题属性（next-themes / color-mode
  *   可能以 `attribute="class"` 或 `attribute="data-theme"` 任一形式写入）；
- * - class 翻转到期望状态，或任意 `data-*` 属性变化 → resolve(true)；
+ * - class 翻转到期望状态，或主题属性写入期望的 dark/light 值 → resolve(true)；
  * - 超时（默认 300ms）前再复查一次目标状态（观察回调异常或极端时序下 class
  *   恰在定时器刻度写入时的兜底），仍未达成 → resolve(false)：调用方应返回
  *   SKIP_TRANSITION 让转场跳过——此刻新截图必然还是旧主题，播放动画只会
@@ -39,7 +39,12 @@ export function waitForThemeSync({
   nextIsDark,
   timeoutMs = THEME_SYNC_TIMEOUT_MS,
 }: WaitForThemeSyncOptions): Promise<boolean> {
-  const synced = () => hasThemeClass(doc, darkClassName) === nextIsDark
+  const themeAttributes = ['data-theme', 'data-color-mode', 'data-mode']
+  const hasExpectedThemeAttribute = () => themeAttributes.some((name) => {
+    const value = doc.documentElement.getAttribute(name)
+    return nextIsDark ? value === 'dark' || value === darkClassName : value === 'light'
+  })
+  const synced = () => hasThemeClass(doc, darkClassName) === nextIsDark || hasExpectedThemeAttribute()
 
   if (synced()) return Promise.resolve(true)
 
@@ -51,8 +56,9 @@ export function waitForThemeSync({
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         const name = mutation.attributeName
-        if (name === 'class' && synced()) return settle(true)
-        if (name !== null && name.startsWith('data-')) return settle(true)
+        if ((name === 'class' || (name !== null && themeAttributes.includes(name))) && synced()) {
+          return settle(true)
+        }
       }
     })
     const timer = setTimeout(() => settle(synced()), timeoutMs)
@@ -64,12 +70,12 @@ export function waitForThemeSync({
       clearTimeout(timer)
       if (!value && isDevEnvironment()) {
         console.warn(
-          `[theme-switch-animation] ${timeoutMs}ms 内未观察到主题同步（class 或 data-* 变化），本次切换跳过动画、直切处理。`,
+          `[theme-switch-animation] ${timeoutMs}ms 内未观察到主题同步（class / data-theme / data-color-mode / data-mode），本次切换跳过动画、直切处理。`,
         )
       }
       resolve(value)
     }
 
-    observer.observe(doc.documentElement, { attributes: true })
+    observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['class', ...themeAttributes] })
   })
 }

@@ -48,10 +48,36 @@ describe('waitForThemeSync（受控模式同步协议 §5.4）', () => {
     await expect(promise).resolves.toBe(true)
   })
 
-  it('data-* 属性变化：resolve(true)（data-theme 写入模式）', async () => {
+  it('data-theme 写入期望值：resolve(true)（data-theme 写入模式）', async () => {
     const promise = waitForThemeSync({ doc: document, darkClassName: 'dark', nextIsDark: true })
     html().setAttribute('data-theme', 'dark')
     await expect(promise).resolves.toBe(true)
+  })
+
+  it('无关 data-* 与错误主题值不假成功，300ms 后超时 false', async () => {
+    vi.useFakeTimers()
+    const promise = waitForThemeSync({ doc: document, darkClassName: 'dark', nextIsDark: true })
+    const settled = vi.fn()
+    promise.then(settled)
+
+    html().setAttribute('data-scroll-locked', 'true')
+    html().setAttribute('data-theme', 'light')
+    await flushUnderFakeTimers()
+    expect(settled).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(THEME_SYNC_TIMEOUT_MS)
+    await expect(promise).resolves.toBe(false)
+  })
+
+  it('观察器只订阅 class 与已知主题属性', async () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe')
+    const promise = waitForThemeSync({ doc: document, darkClassName: 'dark', nextIsDark: true })
+    expect(observe).toHaveBeenCalledWith(html(), {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme', 'data-color-mode', 'data-mode'],
+    })
+    html().classList.add('dark')
+    await promise
   })
 
   it('非主题属性（style 等）变化不触发，超时后 resolve(false)', async () => {
