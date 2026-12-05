@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/.output/**',
       // 文档站自带 Biome 工具链（apps/docs/biome.json），不进根 eslint
       'apps/docs/**',
+      // Vue SFC 由各 playground 的 vue-tsc 覆盖；根 eslint 未配置 vue parser
+      '**/*.vue',
     ],
   },
   js.configs.recommended,
@@ -33,6 +35,7 @@ export default tseslint.config(
     },
   },
   {
+    files: ['**/*.ts', '**/*.tsx', '**/*.mts'],
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',
