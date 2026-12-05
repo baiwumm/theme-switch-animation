@@ -3,9 +3,10 @@
  * 组一（默认配置）：暗色类名 dark——点击后 preference / html class / 按钮文案三源一致翻转。
  * 组二（可配置性）：nuxt.config 配 colorMode.classSuffix='-mode' + darkClassName='dark-mode' 复测。
  *
- * 组二通过环境变量 NUXT_COLOR_MODE_SUFFIX 驱动 playground 读取（nuxt.config.ts 按其切换），
- * 脚本自动完成配置切换与重建。前置：playgrounds/nuxt 已 `nuxt build` 且 `node .output/server/index.mjs`
- * 运行在 3000 端口（组二由脚本自动重启）；无头 Chromium `--remote-debugging-port=19222`。
+ * 组二需手动设置 ACCEPTANCE_DARK_CLASS_SUFFIX=-mode 后重建并重启 playground，再以
+ * ACCEPTANCE_DARK_CLASS=dark-mode 单独运行本脚本；脚本本身不切换配置或重启服务。
+ * 前置：playgrounds/nuxt 已 `nuxt build` 且 `node .output/server/index.mjs` 运行在 3000 端口；
+ * 无头 Chromium `--remote-debugging-port=19222`。
  */
 import { CDP_PORT, connectPage, sleep } from './cdp-lib.mjs'
 

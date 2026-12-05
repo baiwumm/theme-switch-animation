@@ -85,7 +85,7 @@
 | P1 | P1-4 | `animationType` / `easing` 加输入校验 + 修正 `SECURITY.md` | M-2 | patch | ✅ |
 | P1 | P1-5 | `waitForThemeSync` 收紧观察属性与判定条件 | M-3 | patch | ✅ |
 | P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ✅ |
-| P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ⬜ |
+| P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | 🔄 |
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ✅ |
 | P2 | P2-4 | 修正文档与注释的脱节（roadmap / masks.ts / jsdom 31 / 参数计数） | M-10 | 不需要 | ✅ |
@@ -697,7 +697,7 @@ effect 的依赖数组是 `[]`。若组件挂载时是非受控、之后父组�
 
 ## 4. P2 — 验收工具链可信度 / 消费者解析兼容性 / 文档站质量
 
-### - [ ] P2-1 · `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原）
+### - [~] P2-1 · `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原）
 
 **来源**：M-6（中等）
 
@@ -749,6 +749,11 @@ pnpm test:acceptance    # 应稳定绿，且 cdp-measure 的 timeouts 分布被�
 ```
 
 - `pnpm lint`（根 eslint 覆盖 `scripts/`）应绿。
+
+2026-12-05 本地进展：`cdp-measure` 默认开启断言（超时率 >20% 或 p95 >300ms 即 exit 1，
+阈值可用 `ACCEPTANCE_MAX_TIMEOUT_RATE` / `ACCEPTANCE_MAX_P95_MS` 调整），并在 finally 中
+恢复 CPU/网络仿真、断开观察器；`cdp-nuxt93` 注释已改为手动配置事实。Node 语法检查与 lint
+通过。实机 Chrome + 三个 playground 服务验收待维护者授权后执行，暂标 `[~]`。
 
 **changeset**：**不需要**——`scripts/` 不进发布包。
 

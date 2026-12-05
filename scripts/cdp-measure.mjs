@@ -17,6 +17,9 @@ const PAGE_URL = process.env.ACCEPTANCE_URL ?? 'http://127.0.0.1:5222/'
 const CLICKS_PER_PROFILE = 25
 const CLICK_INTERVAL_MS = 400
 const TIMEOUT_MS = 300
+const ASSERT_ENABLED = !process.argv.includes('--no-assert') && !process.argv.includes('--assert=false')
+const MAX_TIMEOUT_RATE = Number(process.env.ACCEPTANCE_MAX_TIMEOUT_RATE ?? 0.2)
+const MAX_P95_MS = Number(process.env.ACCEPTANCE_MAX_P95_MS ?? TIMEOUT_MS)
 
 const profiles = [
   { name: 'baseline（无节流）', cpu: 1, net: null },
@@ -25,8 +28,7 @@ const profiles = [
   { name: 'CPU 6x + Slow 3G', cpu: 6, net: { latency: 2000, downloadThroughput: (400 * 1024) / 8, uploadThroughput: (400 * 1024) / 8 } },
 ]
 
-async function main() {
-  const { send, close } = await connectPage(CDP_PORT)
+async function run(send) {
   await send('Page.enable')
   await send('Runtime.enable')
   await send('Network.enable')
@@ -90,7 +92,40 @@ async function main() {
   }
 
   console.log(JSON.stringify(results))
-  close()
+
+  const maxTimeoutRate = Number.isFinite(MAX_TIMEOUT_RATE) ? MAX_TIMEOUT_RATE : 0.2
+  const maxP95 = Number.isFinite(MAX_P95_MS) ? MAX_P95_MS : TIMEOUT_MS
+  const failures = results.filter((result) =>
+    result.samples === 0
+    || result.timeouts / result.samples > maxTimeoutRate
+    || result.p95 > maxP95,
+  )
+  console.log(`断言${ASSERT_ENABLED ? '开启' : '关闭'}：超时率 <= ${(maxTimeoutRate * 100).toFixed(0)}%，p95 <= ${maxP95}ms`)
+  if (ASSERT_ENABLED && failures.length) {
+    console.error(`FAIL: ${failures.map((result) => result.name).join('；')} 超过断言阈值`)
+    process.exitCode = 1
+  }
+}
+
+async function restoreEmulation(send) {
+  await send('Emulation.setCPUThrottlingRate', { rate: 1 }, { timeoutMs: 5000 }).catch(() => {})
+  await send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  }, { timeoutMs: 5000 }).catch(() => {})
+  await send('Runtime.evaluate', { expression: 'window.__mo?.disconnect()' }, { timeoutMs: 5000 }).catch(() => {})
+}
+
+async function main() {
+  const { send, close } = await connectPage(CDP_PORT)
+  try {
+    await run(send)
+  } finally {
+    await restoreEmulation(send)
+    close()
+  }
 }
 
 main().catch((e) => {
