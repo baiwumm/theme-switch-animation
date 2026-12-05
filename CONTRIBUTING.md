@@ -20,7 +20,7 @@ pnpm test        # vitest（测试与源码同目录）
 pnpm build       # tsup + nuxt runtime 拷贝
 ```
 
-The four gates above (门禁四件套) are exactly what CI runs on Node 22 / 24 and must pass locally before every push. Additional checks by change surface:
+The four gates above (门禁四件套) are the core local checks and must pass before every push. CI runs them on Node 22 / 24, then verifies the package, lints and builds the docs site, and typechecks the docs site and playgrounds. Additional checks by change surface:
 
 - `apps/docs`（文档站）: run `pnpm -C apps/docs typecheck` and `pnpm -C apps/docs lint` too — the root gates do not cover it. Biome diagnostics are kept at zero; fix new ones immediately.
 - 动画行为（`packages/core`）: see the 引擎矩阵 section in [AGENTS.md](./AGENTS.md) — WebKit / Firefox forensics, pixel-based acceptance, not eyeballing screenshots.

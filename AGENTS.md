@@ -11,7 +11,8 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 - **发布包就是仓库根**的 `package.json`（exports `.` / `./react` / `./vue` / `./nuxt` 四个子路径，ESM-only）。
 - `packages/{core,react,vue,nuxt}` 是**私有内部包**（`@theme-switch-animation/*`）：core 框架无关实现
   （types / masks / styles / orchestrate），react / vue 薄适配，nuxt 模块壳。
-- `apps/docs` 文档站（Next.js 静态导出；push main 由腾讯云 EdgeOne 自动构建发布到
+- `apps/docs` 文档站（Next.js 静态导出；main 提交命中 `apps/docs/**` / `packages/**` / 根构建配置时，
+  由 `deploy-docs.yml` 强推 `docs-release`，触发腾讯云 EdgeOne 构建发布到
   theme-switch-animation.baiwumm.com）。
 - `playgrounds/{react,vue,next,nuxt}` 四个框架的实机试验场。
 - 环境：pnpm（`packageManager` 字段为准）。**本地开发要 Node ≥22.13**（开发工具链的硬要求，
@@ -40,7 +41,7 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 
 ### 文档站部署（腾讯云 EdgeOne）
 
-- `apps/docs` 走 `next.config.ts` 的 `output: 'export'`，静态产物在 `apps/docs/out`；EdgeOne（Makers）侧接入 Git，`main` 推送自动构建发布。
+- `apps/docs` 走 `next.config.ts` 的 `output: 'export'`，静态产物在 `apps/docs/out`；EdgeOne（Makers）生产环境只关联 `docs-release`，由 workflow 按路径过滤强推后构建发布。
 - EdgeOne 构建值：根目录 `/`、安装 `pnpm install --frozen-lockfile`、构建 `pnpm --filter @theme-switch-animation/docs build`、输出目录 `apps/docs/out`、Node 22（开发工具链最低 22.13）。
 - 域名 `theme-switch-animation.baiwumm.com` 保持不变，仅 DNS 解析迁至腾讯云；`out/404.html` 作为错误页，目录索引/回退按控制台实际能力配置。
 - **只有 docs 变更才构建**：EdgeOne 生产环境的自动部署关不掉，所以生产环境关联专用分支
@@ -84,10 +85,11 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 
 ## docs/ 约定（2026-09-24 定）
 
-- **docs/ 根目录只放活文档**：文件名固定、不带日期或版本号，长期更新。现有四个：
+- **docs/ 根目录只放活文档**：文件名固定、不带日期或版本号，长期更新。现有五个：
   `requirements.md`（需求 spec + §10 修订记录 = 全仓唯一的决策日志）、`next-steps.md`
   （**只装还开着的待办**，做完一项删一项）、`animation-roadmap.md`（类型冻结后的存档与重启门槛）、
-  `reverse-option-design.md`（reverse 语义规范与实现偏差记录）。
+  `reverse-option-design.md`（reverse 语义规范与实现偏差记录）、`audit-remediation-plan.md`
+  （2026-12-04 审计整改清单；全部勾完后整体移入 `docs/archive/` 并保留原文件名）。
 - **一次性报告**（阶段汇报、发布冒烟报告等）不进工作树：证据在 git 历史
   （`git log --all -- 'docs/**'`）永远可查；确需就地归档时移入 `docs/archive/` 且**保留原文件名**（改名断链）。
 - 文件名一律 kebab-case；发布类一次性报告命名 `release-x.y.z-<主题>-report.md`。
