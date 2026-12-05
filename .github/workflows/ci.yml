@@ -51,6 +51,15 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Verify package
+        run: pnpm verify:package
+
+      - name: Lint docs
+        run: pnpm -C apps/docs lint
+
+      - name: Build docs
+        run: pnpm -C apps/docs build
+
       # 根 tsconfig 只 include packages/*/src；apps/docs 与四个 playground 各有自己的 typecheck，
       # 不在此显式跑就没人跑（v1.15 该盲区已致两起文档站编译/运行错误）。
       # 干净环境实测可过：docs 的 tsc 在 .next/ 与 next-env.d.ts 均不存在时仍 exit 0

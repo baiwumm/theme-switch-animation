@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**5 / 39 项已完成**（P0 全部完成）
+- **当前状态**：**6 / 39 项已完成**（P0 全部完成，P1-2）
 
 ---
 
@@ -80,7 +80,7 @@
 | P0 | P0-4 | 修正文档站 Vue / Nuxt 快速开始样例 | S-4 | 不需要 | ✅ |
 | P0 | P0-5 | 拆分 jitter-lab `--direction` 的两种语义 | S-5 | 不需要 | ✅ |
 | P1 | P1-1 | 先合 PR #22，再评估 tar 8 override | S-6 | 不需要 | ⬜ |
-| P1 | P1-2 | CI 补 `verify:package` / `apps/docs lint` / `apps/docs build` | M-5 | 不需要 | ⬜ |
+| P1 | P1-2 | CI 补 `verify:package` / `apps/docs lint` / `apps/docs build` | M-5 | 不需要 | ✅ |
 | P1 | P1-3 | 降级路径 `finished` 补错误处理（同步抛错转 rejection） | M-1 | patch | ⬜ |
 | P1 | P1-4 | `animationType` / `easing` 加输入校验 + 修正 `SECURITY.md` | M-2 | patch | ⬜ |
 | P1 | P1-5 | `waitForThemeSync` 收紧观察属性与判定条件 | M-3 | patch | ⬜ |
@@ -464,7 +464,7 @@ pnpm why -w tar                                         # 确认只剩 8.x
 
 ---
 
-### - [ ] P1-2 · CI 补 `verify:package` / `apps/docs lint` / `apps/docs build`
+### - [x] P1-2 · CI 补 `verify:package` / `apps/docs lint` / `apps/docs build`
 
 **来源**：M-5（中等）
 
