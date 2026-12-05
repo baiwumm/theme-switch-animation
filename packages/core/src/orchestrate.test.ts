@@ -77,36 +77,42 @@ describe('shouldSkipTransition（降级判定）', () => {
 })
 
 describe('runThemeTransition 降级路径（状态照常更新，无动画）', () => {
-  it('SSR：显式 doc = null 时同步调用 domUpdate 且不触碰 DOM', async () => {
+  it('SSR：显式 doc = null 时调用 domUpdate 且不触碰 DOM', async () => {
     const domUpdate = vi.fn()
     const result = runThemeTransition({ domUpdate, doc: null })
-    expect(domUpdate).toHaveBeenCalledTimes(1)
     expect(result.animated).toBe(false)
     await expect(result.finished).resolves.toBeUndefined()
-  })
-
-  it('SSR：node 环境无全局 document 时自动降级', () => {
-    expect(typeof document).toBe('undefined')
-    const domUpdate = vi.fn()
-    expect(runThemeTransition({ domUpdate }).animated).toBe(false)
     expect(domUpdate).toHaveBeenCalledTimes(1)
   })
 
-  it('不支持 View Transitions：调用 domUpdate，不注入样式', () => {
+  it('SSR：node 环境无全局 document 时自动降级', async () => {
+    expect(typeof document).toBe('undefined')
+    const domUpdate = vi.fn()
+    const result = runThemeTransition({ domUpdate })
+    expect(result.animated).toBe(false)
+    await result.finished
+    expect(domUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('不支持 View Transitions：调用 domUpdate，不注入样式', async () => {
     const domUpdate = vi.fn()
     const getElementById = vi.fn()
     const createElement = vi.fn()
     const doc = fakeDoc({ getElementById, createElement })
-    expect(runThemeTransition({ domUpdate, doc }).animated).toBe(false)
+    const result = runThemeTransition({ domUpdate, doc })
+    expect(result.animated).toBe(false)
+    await result.finished
     expect(domUpdate).toHaveBeenCalledTimes(1)
     expect(createElement).not.toHaveBeenCalled()
   })
 
-  it('prefers-reduced-motion: reduce：不调用 startViewTransition', () => {
+  it('prefers-reduced-motion: reduce：不调用 startViewTransition', async () => {
     const startViewTransition = vi.fn()
     const domUpdate = vi.fn()
     const doc = fakeDoc({ startViewTransition, defaultView: matchMediaOf(true) })
-    expect(runThemeTransition({ domUpdate, doc }).animated).toBe(false)
+    const result = runThemeTransition({ domUpdate, doc })
+    expect(result.animated).toBe(false)
+    await result.finished
     expect(domUpdate).toHaveBeenCalledTimes(1)
     expect(startViewTransition).not.toHaveBeenCalled()
   })

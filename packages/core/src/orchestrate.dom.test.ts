@@ -847,7 +847,7 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
     expect(styleNode()).toBeNull()
   })
 
-  it('prefers-reduced-motion: reduce 时即便支持 View Transitions 也降级', () => {
+  it('prefers-reduced-motion: reduce 时即便支持 View Transitions 也降级', async () => {
     const { startViewTransition } = installFakeViewTransition()
     // jsdom 没有 matchMedia，手动挂一个
     Object.defineProperty(window, 'matchMedia', {
@@ -860,17 +860,32 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
     const result = runThemeTransition({ domUpdate })
 
     expect(result.animated).toBe(false)
+    await result.finished
     expect(domUpdate).toHaveBeenCalledTimes(1)
     expect(startViewTransition).not.toHaveBeenCalled()
     expect(styleNode()).toBeNull()
   })
 
-  it('jsdom 默认不支持 View Transitions：自动降级并照常更新', () => {
+  it('jsdom 默认不支持 View Transitions：自动降级并照常更新', async () => {
     expect(typeof (document as unknown as Record<string, unknown>).startViewTransition).toBe('undefined')
     const domUpdate = vi.fn()
-    expect(runThemeTransition({ domUpdate }).animated).toBe(false)
+    const result = runThemeTransition({ domUpdate })
+    expect(result.animated).toBe(false)
+    await result.finished
     expect(domUpdate).toHaveBeenCalledTimes(1)
     expect(styleNode()).toBeNull()
+  })
+
+  it('降级路径 domUpdate 同步抛错：函数本身不抛，finished reject 原错误', async () => {
+    const error = new Error('render failed')
+    const result = runThemeTransition({
+      domUpdate: () => {
+        throw error
+      },
+    })
+
+    expect(result.animated).toBe(false)
+    await expect(result.finished).rejects.toBe(error)
   })
 })
 

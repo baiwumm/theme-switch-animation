@@ -165,7 +165,16 @@ export function runThemeTransition(params: RunThemeTransitionParams): RunThemeTr
   const resolved = resolveAnimationOptions(params.options)
 
   if (!supportsViewTransition(doc) || prefersReducedMotion(doc.defaultView)) {
-    return { animated: false, finished: Promise.resolve(domUpdate()).then(() => undefined) }
+    // 正常路径保持同步调用 domUpdate（适配层依赖点击后立即落地状态）；仅把同步抛错
+    // 转成 finished rejection，与动画路径的错误语义统一。
+    let finished: Promise<void>
+    try {
+      finished = Promise.resolve(domUpdate()).then(() => undefined)
+    } catch (error) {
+      finished = Promise.reject(error)
+    }
+    finished.catch(() => {})
+    return { animated: false, finished }
   }
 
   const viewport = getViewportSize(doc)
