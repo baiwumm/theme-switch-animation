@@ -459,6 +459,7 @@ function ParamGroup<T extends number | string | boolean>({
         {label}
       </span>
       <ToggleButtonGroup
+        aria-label={label}
         size="sm"
         selectedKeys={new Set([String(value)])}
         selectionMode="single"
@@ -630,6 +631,7 @@ function GalleryCard({
             <span className="text-xs text-muted">Cell</span>
             <div className="flex gap-1.5">
               <ToggleButtonGroup
+                aria-label="Cell shape"
                 size="sm"
                 selectedKeys={new Set([cellShape])}
                 selectionMode="single"
@@ -651,6 +653,7 @@ function GalleryCard({
                 ))}
               </ToggleButtonGroup>
               <ToggleButtonGroup
+                aria-label="Cell size"
                 size="sm"
                 selectedKeys={new Set([String(cellSize)])}
                 selectionMode="single"

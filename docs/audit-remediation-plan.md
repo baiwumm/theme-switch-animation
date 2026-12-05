@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**15 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6、P2-7）
+- **当前状态**：**16 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8）
 
 ---
 
@@ -92,7 +92,7 @@
 | P2 | P2-5 | `apps/docs` 分步开启 `strict` | M-11 | 不需要 | ⬜ |
 | P2 | P2-6 | 1.77MB 字体加 preload（+ 中期拆子集） | M-12 | 不需要 | ✅ |
 | P2 | P2-7 | 文档站两处 JS 平滑滚动遵守 `prefers-reduced-motion` | M-13 | 不需要 | ✅ |
-| P2 | P2-8 | 画廊 22 个 `radiogroup` 补 accessible name | M-14 | 不需要 | ⬜ |
+| P2 | P2-8 | 画廊 22 个 `radiogroup` 补 accessible name | M-14 | 不需要 | ✅ |
 | P3 | P3-1 | pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude） | M-15 | 不需要 | ⬜ |
 | P3 | P3-2 | `isDevEnvironment` 三处重复收敛到 core 并导出 | L-1 | patch | ⬜ |
 | P3 | P3-3 | `blurMaskCache` 加 LRU 上限 | L-2 | patch | ⬜ |
@@ -1006,7 +1006,7 @@ node -e "require('theme-switch-animation')"                        # 同上
 
 ---
 
-### - [ ] P2-8 · 画廊 22 个 `radiogroup` 补 accessible name
+### - [x] P2-8 · 画廊 22 个 `radiogroup` 补 accessible name
 
 **来源**：M-14（中等）
 
