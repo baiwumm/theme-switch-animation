@@ -30,6 +30,12 @@ overrides:
   'glob@13': ^14.0.2
   # @mapbox/node-pre-gyp 仍钉 tar 7；跨 major 抬到 8 以覆盖剩余安全告警。
   'tar@7': ^8.0.0
+  # 2026-12-05 Dependabot 刷新出的构建期告警，补丁级或同 major 修复。
+  'cross-spawn@7': ^7.1.2
+  'minimatch@10': ^11.0.10
+  'minimatch@11': ^11.0.10
+  'node-forge@1': ^1.4.4
+  'terser@5': ^5.51.4
 
 # semver@6.3.1（2023-07 发布，nuxt 3 的依赖）无 provenance，semver 自 7.5.1（2024）
 # 起才携带证明；6.x 全线无证明属早期发布的正常情况，精确排除这一个版本。
