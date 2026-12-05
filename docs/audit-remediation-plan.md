@@ -79,7 +79,7 @@
 | P0 | P0-3 | 修正中文 README 主入口导入 `useThemeAnimation` 的错误 | S-3 | 不需要 | ✅ |
 | P0 | P0-4 | 修正文档站 Vue / Nuxt 快速开始样例 | S-4 | 不需要 | ✅ |
 | P0 | P0-5 | 拆分 jitter-lab `--direction` 的两种语义 | S-5 | 不需要 | ✅ |
-| P1 | P1-1 | 先合 PR #22，再评估 tar 8 override | S-6 | 不需要 | ⬜ |
+| P1 | P1-1 | 先合 PR #22，再评估 tar 8 override | S-6 | 不需要 | 🔄 |
 | P1 | P1-2 | CI 补 `verify:package` / `apps/docs lint` / `apps/docs build` | M-5 | 不需要 | ✅ |
 | P1 | P1-3 | 降级路径 `finished` 补错误处理（同步抛错转 rejection） | M-1 | patch | ✅ |
 | P1 | P1-4 | `animationType` / `easing` 加输入校验 + 修正 `SECURITY.md` | M-2 | patch | ✅ |
@@ -413,7 +413,7 @@ node scripts/jitter-lab/run.mjs --direction=collapse --mask-direction=rtl --dsf=
 
 ## 3. P1 — 仓库端安全欠账 / CI 盲区 / core 的错误处理与输入校验
 
-### - [ ] P1-1 · 先合 PR #22，再评估 tar 8 override
+### - [~] P1-1 · 先合 PR #22，再评估 tar 8 override
 
 **来源**：S-6（严重）
 
@@ -458,6 +458,11 @@ pnpm install --frozen-lockfile                          # override 生效后应�
 pnpm lint && pnpm typecheck && pnpm test && pnpm build  # 四件套全绿
 pnpm why -w tar                                         # 确认只剩 8.x
 ```
+
+2026-12-05 进展：PR #22 已合并（merge commit `3b391ef`），本地已整合该提交；新增
+`tar@7: ^8.0.0` override 后解析到 `tar@8.1.2`，`pnpm install --frozen-lockfile`、四件套与
+`verify:package` 全绿。远端仍有 20 条 tar 告警，需推送本地 override 后再由 Dependabot 刷新；
+当前仓库无 `dependabot.yml` workflow，原验证命令已失效。按“不推送”约束暂标 `[~]`。
 
 **changeset**：**不需要**——`tar` 是构建期传递依赖，发布包零运行时依赖。
 （第二步会改 `pnpm-lock.yaml`，但不影响 `dist/` 内容。）
