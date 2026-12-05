@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   BLUR_MASK_DEVIATION_FACTOR,
@@ -279,6 +279,23 @@ describe('getBlurCircleMaskImage / getBlurCircleMaskGeometry（CIRCLE_BLUR）', 
     expect(getBlurCircleMaskImage(2)).toBe(getBlurCircleMaskImage(2))
     expect(getBlurCircleMaskImage(3)).toContain(encodeURIComponent('stdDeviation="3.6"'))
     expect(getBlurCircleMaskImage(2)).not.toBe(getBlurCircleMaskImage(3))
+  })
+
+  it('缓存命中会刷新 LRU，超过 64 条后淘汰最久未使用项', () => {
+    const deleteSpy = vi.spyOn(Map.prototype, 'delete')
+    try {
+      getBlurCircleMaskImage(1000)
+      getBlurCircleMaskImage(1000)
+      expect(deleteSpy).toHaveBeenCalledWith('1200')
+
+      deleteSpy.mockClear()
+      for (let blurAmount = 1001; blurAmount <= 1070; blurAmount++) {
+        getBlurCircleMaskImage(blurAmount)
+      }
+      expect(deleteSpy).toHaveBeenCalledWith('1200')
+    } finally {
+      deleteSpy.mockRestore()
+    }
   })
 
   it('终尺寸 = max(4 × (长边 + 200), 2.5 × maxRadius)，蒙版中心钉在触发点', () => {

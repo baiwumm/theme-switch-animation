@@ -95,7 +95,7 @@
 | P2 | P2-8 | 画廊 22 个 `radiogroup` 补 accessible name | M-14 | 不需要 | ✅ |
 | P3 | P3-1 | pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude） | M-15 | 不需要 | ✅ |
 | P3 | P3-2 | `isDevEnvironment` 三处重复收敛到 core 并导出 | L-1 | patch | ✅ |
-| P3 | P3-3 | `blurMaskCache` 加 LRU 上限 | L-2 | patch | ⬜ |
+| P3 | P3-3 | `blurMaskCache` 加 LRU 上限 | L-2 | patch | 🔄 |
 | P3 | P3-4 | `duration` 的 CSS 侧与定时器侧 sanitize 统一 | L-4 | patch | ✅ |
 | P3 | P3-5 | `QR_GRID_CELL_PX` 与 `CELL_SIZE_DEFAULT` 单一来源 | L-5 | patch | ✅ |
 | P3 | P3-6 | `apps/docs` 两个零引用依赖 + `components.json` 死别名 | L-7 | 不需要 | ✅ |
@@ -1139,7 +1139,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ---
 
-### - [ ] P3-3 · `blurMaskCache` 加 LRU 上限
+### - [~] P3-3 · `blurMaskCache` 加 LRU 上限
 
 **来源**：L-2（低）
 
@@ -1158,6 +1158,10 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 **验证方式**：`pnpm vitest run packages/core/src/masks.test.ts`；新增用例断言超出上限后旧键被淘汰；
 `pnpm lint` / `pnpm typecheck` / `pnpm test` 全绿；CIRCLE_BLUR 相关的引擎矩阵取证（需实机）。
+
+2026-12-05 本地进展：已实现 64 条 LRU（命中刷新、超出淘汰最久未使用项）并补回归测试；
+320 个测试、lint / typecheck、build 与 `verify:package` 全绿。引擎矩阵待维护者提供
+仓库外 `playwright@1.63` 路径或授权安装后再跑，暂标 `[~]`。
 
 **changeset**：**需要（patch）**——core 行为变更（缓存策略）。
 

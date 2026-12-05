@@ -268,19 +268,31 @@ export function getCircleRevertHoleGeometry(center: Point, viewport: Size): Circ
  */
 export const BLUR_MASK_DEVIATION_FACTOR = 1.2
 
+// 视口变化不会改变 blur 蒙版本身，但调用方可能传入大量不同 blurAmount；限制 LRU
+// 上限，避免模块级 Map 在长时间运行或反复调参时无界增长。
+const BLUR_MASK_CACHE_LIMIT = 64
 const blurMaskCache = new Map<string, string>()
 
 export function getBlurCircleMaskImage(blurAmount: number): string {
   const stdDeviation = roundTo(blurAmount * BLUR_MASK_DEVIATION_FACTOR, 2)
   const cacheKey = String(stdDeviation)
   const cached = blurMaskCache.get(cacheKey)
-  if (cached) return cached
+  if (cached !== undefined) {
+    // Map 插入序即 LRU 顺序：命中后移到尾部，淘汰时删最久未使用项。
+    blurMaskCache.delete(cacheKey)
+    blurMaskCache.set(cacheKey, cached)
+    return cached
+  }
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100">` +
     `<defs><filter id="b"><feGaussianBlur stdDeviation="${stdDeviation}"/></filter></defs>` +
     `<circle cx="0" cy="0" r="25" fill="#fff" filter="url(#b)"/></svg>`
   const maskImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
   blurMaskCache.set(cacheKey, maskImage)
+  if (blurMaskCache.size > BLUR_MASK_CACHE_LIMIT) {
+    const oldestKey = blurMaskCache.keys().next().value
+    if (oldestKey !== undefined) blurMaskCache.delete(oldestKey)
+  }
   return maskImage
 }
 
