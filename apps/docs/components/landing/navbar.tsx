@@ -38,7 +38,7 @@ export function Navbar() {
           href="/"
           onClick={(e) => {
             e.preventDefault()
-            window.scrollTo({ top: 0, behavior: 'smooth' })
+            window.scrollTo({ top: 0 })
           }}
         >
           {/* biome-ignore lint/performance/noImgElement: 装饰性 logo（alt=""），明暗双图靠 CSS 切换，不值得上 next/image */}

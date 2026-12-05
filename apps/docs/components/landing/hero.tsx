@@ -106,9 +106,7 @@ export function HeroSection() {
                 size="lg"
                 variant="primary"
                 onPress={() =>
-                  document
-                    .getElementById('gallery')
-                    ?.scrollIntoView({ behavior: 'smooth' })
+                  document.getElementById('gallery')?.scrollIntoView()
                 }
               >
                 在下方试玩 15 种动画
