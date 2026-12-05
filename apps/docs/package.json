@@ -31,7 +31,7 @@
   "scripts": {
     "dev": "pnpm -w run build && next dev",
     "build": "pnpm -w run build && next build",
-    "preview": "npx serve@latest out",
+    "preview": "serve out",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit"
   },
@@ -53,6 +53,7 @@
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "serve": "14.2.8",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
   }
