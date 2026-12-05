@@ -150,7 +150,7 @@ export default defineNuxtConfig({
 | `animationType` | `ThemeAnimationType` | 取上方「🎬 动画类型」表之一，默认 `CIRCLE` |
 | `duration` | `number` | 动画时长 ms，默认 750 |
 | `easing` | `string` | 任意合法 CSS timing-function，默认 `ease-in-out` |
-| `blurAmount` | `number` | 模糊蒙版强度系数，默认 2。仅 `CIRCLE_BLUR` 生效 |
+| `blurAmount` | `number` | 模糊蒙版强度系数，默认 2，必须为正有限数。仅 `CIRCLE_BLUR` 生效，非法值静默回落默认 |
 | `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | 扫描方向，默认 `ltr`。`BLINDS` / `SCAN` / `QR_GRID` 控扫开方向与锚定；`CURTAIN` 控开合轴（`ltr`/`rtl` 水平、`ttb`/`btt` 垂直——只有两种视觉形态）（可用 `ThemeAnimationDirection` 常量），其余类型忽略，非法值静默回落默认 |
 | `slatWidth` | `number` | 百叶窗叶片宽度 px，范围 `[16, 200]`，默认 72。仅 `BLINDS` 生效，越界静默回落默认 |
 | `cellSize` | `number` | QR_GRID 格距 px（每格方块/圆点的边长与平铺周期），范围 `[16, 200]`，默认 64。仅 `QR_GRID` 生效，越界静默回落默认 |
@@ -168,17 +168,19 @@ export default defineNuxtConfig({
 | `ref` / `triggerRef` | 挂到触发元素；中心扩散类动画以该元素中心为圆心 |
 | `toggleTheme` | 触发一次切换（内部走 `startViewTransition`） |
 | `isDark` | 当前暗色状态；非受控多实例间自动同步 |
-| `finished` | 最近一次切换动画的结束 Promise；库内已消化 rejection，快速连点不产生 unhandledrejection |
+| `finished` | 最近一次切换动画的结束 Promise；除跳过（`AbortError`）外，错误会 reject，显式 `await` 仍需自行捕获 |
 
 ### 底层与自定义集成（`theme-switch-animation` 主入口）
 
 - `runThemeTransition(params)`：编排一次转场。`domUpdate` 返回 `SKIP_TRANSITION` 表示"新截图尚未就绪"，浏览器立即 `skipTransition()` 跳过转场（受控模式超时、自定义外部系统等待的推荐写法）；`nextIsDark` 显式传目标状态，`reverse: 'auto'` 的取向不再依赖从 `<html>` class 反推（`data-theme` 型外部系统也可用）。
 - `observeThemeClass(doc, className, onChange)`：以 `<html>` 暗色类名为事实源的观察器（MutationObserver + storage 跨标签页同步），返回停止函数。非受控多实例同步即基于它；页面级"全局主题指示器"等场景可直接复用。
-- `waitForThemeSync(params)`：受控模式的等待协议（300ms 超时，`THEME_SYNC_TIMEOUT_MS`）。
-- `supportsViewTransition()` / `prefersReducedMotion()` / `shouldSkipTransition()`：降级判定。
+- `waitForThemeSync(params)`：受控模式的等待协议（300ms 超时，`THEME_SYNC_TIMEOUT_MS`）；`ThemeAnimationDirection`、`isDevEnvironment()` 等 core 常量与工具亦从主入口导出。
+- `supportsViewTransition(doc)` / `prefersReducedMotion(win)` / `shouldSkipTransition(doc)`：降级判定。
 - 蒙版几何与样式构建（`getMaskGeometry` / `buildAnimationCSS` 等）亦从主入口公开导出，自定义动画 / SSR 预注入等场景可用。
 
 ## ✅ 行为契约
+
+消费者需 Node >= 18；本仓库开发需 Node >= 22.13 与 pnpm >= 11。
 
 - **降级**：不支持 View Transitions（Safari < 18、Firefox < 144 等）、`prefers-reduced-motion: reduce`、SSR 渲染阶段——均直接切换，状态照常正确。
 - **受控超时**：外部系统 300ms 内未把 DOM 同步到位时跳过动画直切，不播放"旧→旧"的空转动画；超时结算前会复查一次目标状态。

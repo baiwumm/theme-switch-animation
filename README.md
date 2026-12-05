@@ -128,27 +128,29 @@ orthogonal to `direction` (which decides the axis) and applies to the 11 types m
 | `duration` | `number` | `750` | milliseconds |
 | `easing` | `string` | `'ease-in-out'` | any CSS timing function, `linear()` included |
 | `reverse` | `boolean \| 'auto'` | `false` | 11 types; ignored by the rest |
-| `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | `'ltr'` | `BLINDS` / `SCAN` / `QR_GRID`, plus the axis of `CURTAIN` |
+| `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | `'ltr'` | `BLINDS` / `SCAN` / `QR_GRID`, plus the axis of `CURTAIN`; `ThemeAnimationDirection` constants are also exported |
 | `darkClassName` | `string` | `'dark'` | matches the next-themes / color-mode default |
 | `isDark` + `onChange` | — | — | both present → controlled mode |
 
-Type-specific: `blurAmount` (2), `slatWidth` (72, 16–200), `cellSize` (64, 16–200), `cellShape`
-(`'square' | 'dot'`), `waveWidth` (18, 8–60), `bladeCount` (8, 4–16 integer). Unknown or
-out-of-range values silently fall back to the default.
+Type-specific: `blurAmount` (2, positive finite), `slatWidth` (72, 16–200), `cellSize` (64, 16–200),
+`cellShape` (`'square' | 'dot'`, default `'square'`), `waveWidth` (18, 8–60), `bladeCount`
+(8, 4–16 integer). Unknown or out-of-range values silently fall back to the default.
 
 Returns `{ ref, toggleTheme, isDark, finished }` — Vue exposes `triggerRef`, and `isDark` /
 `finished` are refs there.
 
 ### Lower-level exports
 
-`runThemeTransition` (return `SKIP_TRANSITION` when the new DOM is not ready), `waitForThemeSync`,
-`observeThemeClass`, `supportsViewTransition`, `prefersReducedMotion`, `shouldSkipTransition`,
-`THEME_STORAGE_KEY`. Mask geometry builders are exported too, for SSR pre-injection and custom
-animations.
+`runThemeTransition(params)` (return `SKIP_TRANSITION` when the new DOM is not ready),
+`waitForThemeSync(params)`, `observeThemeClass(doc, className, onChange)`,
+`supportsViewTransition(doc)`, `prefersReducedMotion(win)`, `shouldSkipTransition(doc)`,
+`ThemeAnimationDirection`, `isDevEnvironment()`, `THEME_SYNC_TIMEOUT_MS`, `THEME_STORAGE_KEY`.
+Mask geometry builders are exported too, for SSR pre-injection and custom animations.
 
 ## ✅ Requirements
 
-Full animation on Chrome / Edge 111+, Safari 18+, Firefox 144+. Everywhere else — and with
+Consumers need Node >= 18; development on this repository needs Node >= 22.13 and pnpm >= 11.
+Full animation runs on Chrome / Edge 111+, Safari 18+, Firefox 144+. Everywhere else — and with
 `prefers-reduced-motion: reduce` — the theme still switches, it just does not animate.
 
 ## 📄 License
