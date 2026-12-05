@@ -257,6 +257,9 @@ describe('useThemeAnimation（Vue composable）', () => {
     })
 
     it('只提供 isDark：dev 告警，按非受控处理', async () => {
+      const proc = (globalThis as unknown as { process: { env: { NODE_ENV?: string } } }).process
+      const originalNodeEnv = proc.env.NODE_ENV
+      proc.env.NODE_ENV = 'development'
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { Host } = makeHost({ isDark: true })
       document.body.innerHTML = '<div id="app"></div>'
@@ -271,9 +274,13 @@ describe('useThemeAnimation（Vue composable）', () => {
       expect(html().classList.contains('dark')).toBe(true)
       expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
       wrapper.unmount()
+      proc.env.NODE_ENV = originalNodeEnv
     })
 
     it('只提供 onChange：同样告警并按非受控处理', async () => {
+      const proc = (globalThis as unknown as { process: { env: { NODE_ENV?: string } } }).process
+      const originalNodeEnv = proc.env.NODE_ENV
+      proc.env.NODE_ENV = 'development'
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const onChange = vi.fn()
       const { Host } = makeHost({ onChange })
@@ -288,6 +295,7 @@ describe('useThemeAnimation（Vue composable）', () => {
       expect(onChange).not.toHaveBeenCalled()
       expect(html().classList.contains('dark')).toBe(true)
       wrapper.unmount()
+      proc.env.NODE_ENV = originalNodeEnv
     })
 
     it('外部系统写 data-theme 而非 class（color-mode attribute 配置）：协议命中 data-* 变化', async () => {

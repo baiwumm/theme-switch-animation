@@ -8,6 +8,7 @@ import {
   ThemeAnimationType,
   applyThemeClass,
   hasThemeClass,
+  isDevEnvironment,
   observeThemeClass,
   resolveAnimationOptions,
   runThemeTransition,
@@ -50,11 +51,6 @@ function resolveMode(options: UseThemeAnimationOptions): ThemeSwitchMode {
   if (hasIsDark && hasOnChange) return 'controlled'
   if (hasIsDark || hasOnChange) return 'incomplete'
   return 'uncontrolled'
-}
-
-function isDevEnvironment(): boolean {
-  // import.meta.env 由 Vite / Nuxt 等打包器注入；SSR 与未注入环境下为 undefined
-  return (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true
 }
 
 /**

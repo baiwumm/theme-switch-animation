@@ -18,6 +18,7 @@ export {
   WAVE_WIDTH_DEFAULT,
   ThemeAnimationDirection,
   ThemeAnimationType,
+  isDevEnvironment,
   resolveAnimationOptions,
 } from './types'
 export type {

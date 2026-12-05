@@ -11,6 +11,7 @@ import {
   ThemeAnimationType,
   applyThemeClass,
   hasThemeClass,
+  isDevEnvironment,
   observeThemeClass,
   resolveAnimationOptions,
   runThemeTransition,
@@ -53,12 +54,6 @@ function resolveMode(options: UseThemeAnimationOptions): ThemeSwitchMode {
   if (hasIsDark && hasOnChange) return 'controlled'
   if (hasIsDark || hasOnChange) return 'incomplete'
   return 'uncontrolled'
-}
-
-function isDevEnvironment(): boolean {
-  // 不直接引用 process：库面向浏览器，不引入 Node 类型
-  const proc = (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process
-  return proc?.env?.NODE_ENV === 'development'
 }
 
 /**

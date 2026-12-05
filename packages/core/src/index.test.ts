@@ -46,6 +46,7 @@ describe('core 公开导出', () => {
         'THEME_STORAGE_KEY',
         'ThemeAnimationDirection',
         'ThemeAnimationType',
+        'isDevEnvironment',
         'resolveAnimationOptions',
         // masks
         'BLINDS_FEATHER_RATIO',
