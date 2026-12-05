@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**34 / 39 项已完成**（P2-5 已完成；剩余 5 项需推送或实机验证）
+- **当前状态**：**35 / 39 项已完成**（P2-5、P3-8 已完成；剩余 4 项需推送或实机验证）
 
 ---
 
@@ -100,7 +100,7 @@
 | P3 | P3-5 | `QR_GRID_CELL_PX` 与 `CELL_SIZE_DEFAULT` 单一来源 | L-5 | patch | ✅ |
 | P3 | P3-6 | `apps/docs` 两个零引用依赖 + `components.json` 死别名 | L-7 | 不需要 | ✅ |
 | P3 | P3-7 | `.gitignore` 补 `.env*` / `.freebuff/` / `.screenshots/` | L-8 | 不需要 | ✅ |
-| P3 | P3-8 | 新增 `tsconfig.node.json` 覆盖工程配置文件 | L-9 | 不需要 | 🔄 |
+| P3 | P3-8 | 新增 `tsconfig.node.json` 覆盖工程配置文件 | L-9 | 不需要 | ✅ |
 | P3 | P3-9 | 根 eslint 末块补 `files` 限定 + `.vue` 归属明确 | L-10 | 不需要 | ✅ |
 | P3 | P3-10 | 三个内置 HTTP server 的路径校验改 `relative()` | L-11 | 不需要 | ✅ |
 | P3 | P3-11 | `cdp-lib.mjs` 的 `send` 补超时与 `onclose`、重试统一 | L-12 | 不需要 | 🔄 |
@@ -1274,7 +1274,7 @@ git status --porcelain                                            # 应干净
 
 ---
 
-### - [~] P3-8 · 新增 `tsconfig.node.json` 覆盖工程配置文件
+### - [x] P3-8 · 新增 `tsconfig.node.json` 覆盖工程配置文件
 
 **来源**：L-9（低）
 
@@ -1302,9 +1302,9 @@ git status --porcelain                                            # 应干净
 **验证方式**：`pnpm typecheck` 全绿；`git ls-files tsup.config.ts vitest.config.ts vitest.setup.ts`
 确认三个文件都在 `include` 里。
 
-2026-12-05 探针：已新增 `tsconfig.node.json` 与 `@types/node@26.6.6`，
-`pnpm exec tsc --noEmit -p tsconfig.node.json` exit 0，诊断数量 **0**。
-是否将第二个 project 接入根 `typecheck` 脚本留待维护者决策；本提交只保留探针配置。
+2026-12-05 完成：维护者批准后，根 `typecheck` 已串跑 `tsconfig.json` 与
+`tsconfig.node.json`；`pnpm typecheck` 全绿，工程配置覆盖 `tsup.config.ts`、
+`vitest.config.ts`、`vitest.setup.ts`，诊断数量 **0**。
 
 **changeset**：**不需要**——工程配置与 devDependency，不进发布包。
 
