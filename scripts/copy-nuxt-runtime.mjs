@@ -47,19 +47,47 @@ if (sharedTypeChunks.length < 1) {
 rmSync(runtimeDir, { recursive: true, force: true })
 mkdirSync(composablesDir, { recursive: true })
 
-/** 把 tsup 产物转成自包含声明：去掉 import 与 chunk 转发语句，给顶层声明加 export。
- * 转发行有两种结尾——`};`（合并导出）与 `.js';`（chunk 转发，如 `export { o as x } from './chunk.js'`），
- * 声明已从 chunk 内联，两种都必须滤掉，否则留下指向未发布文件的悬空引用 */
+// 唯一意图来源是 Nuxt composable 的源码入口：编译产物会把整个 core 的私有声明带进来，
+// 不能按产物里出现过的 export 推断自动导入面。值与类型分开收集，允许枚举同时保留两种含义。
+function readExportWhitelist(source) {
+  const values = new Set()
+  const types = new Set()
+  const exportPattern = /export\s+(type\s+)?\{([\s\S]*?)\}\s+from\s+['"][^'"]+['"]/g
+  for (const match of source.matchAll(exportPattern)) {
+    const target = match[1] ? types : values
+    for (const entry of match[2].split(',')) {
+      const name = entry.trim().split(/\s+as\s+/).at(-1)
+      if (name) target.add(name)
+    }
+  }
+  if (!values.size && !types.size) throw new Error('[copy-nuxt-runtime] Nuxt composable 入口没有命名导出')
+  return { values, types }
+}
+
+const runtimeSource = readFileSync(join(root, 'packages/nuxt/src/runtime/composables/index.ts'), 'utf8')
+const whitelist = readExportWhitelist(runtimeSource)
+
+/** 把 tsup 产物转成自包含声明：移除 import / 所有转发行，只导出源码白名单中的顶层声明。
+ * 未白名单的声明仍保留在文件内（去 export），因为白名单声明的签名可能引用它们；
+ * 这样既保持自包含，又不会把 core 内部名注册成 Nuxt 自动导入候选。 */
 function toSelfContainedDeclarations(text) {
-  return text
+  const lines = text
     .split('\n')
     .filter((line) => !/^import .* from ['"].*['"];?$/.test(line))
-    .filter((line) => !/^export \{.*\}(?: from ['"].*['"])?;?$/.test(line))
-    .map((line) =>
-      /^(declare const|declare function|type |interface )/.test(line) ? `export ${line}` : line,
-    )
-    .join('\n')
-    .trim()
+    .filter((line) => !/^export\s+(?:type\s+)?\{/.test(line))
+    .map((line) => {
+      const declaration = /^(declare\s+(?:const|function|enum|class|namespace)\s+|type\s+|interface\s+)([A-Za-z_$][\w$]*)/.exec(line)
+      if (!declaration) return line
+      const [, kind, name] = declaration
+      const isType = kind.startsWith('type') || kind.startsWith('interface')
+      // `export { ThemeAnimationType }` 同时导出值与同名类型；白名单必须保留两种含义。
+      const allowed = isType
+        ? whitelist.types.has(name) || whitelist.values.has(name)
+        : whitelist.values.has(name)
+      return allowed ? `export ${line}` : line
+    })
+
+  return lines.join('\n').trim()
 }
 
 const declarations = [
@@ -70,6 +98,15 @@ const declarations = [
   toSelfContainedDeclarations(readFileSync(join(dist, 'vue.d.ts'), 'utf8')),
   '',
 ].join('\n')
+
+const exportedNames = new Set(
+  [...declarations.matchAll(/^export\s+(?:declare\s+)?(?:const|function|class|enum|type|interface)\s*([A-Za-z_$][\w$]*)/gm)]
+    .map((match) => match[1]),
+)
+const missingExports = [...whitelist.values, ...whitelist.types].filter((name) => !exportedNames.has(name))
+if (missingExports.length) {
+  throw new Error(`[copy-nuxt-runtime] 白名单声明未出现在 Nuxt 产物中：${missingExports.join(', ')}`)
+}
 
 writeFileSync(join(composablesDir, 'index.d.ts'), declarations)
 

@@ -18,7 +18,12 @@ const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
 const REQUIRED = ['package.json', 'README.md', 'LICENSE']
 for (const entry of Object.values(pkg.exports)) {
-  REQUIRED.push(entry.types.replace(/^\.\//, ''), entry.import.replace(/^\.\//, ''))
+  const targets = typeof entry === 'string' ? [entry] : Object.values(entry)
+  for (const target of targets) {
+    if (typeof target === 'string' && target.startsWith('./')) {
+      REQUIRED.push(target.replace(/^\.\//, ''))
+    }
+  }
 }
 // Nuxt 模块的 addImportsDir 指向目录：这两个文件不在 exports 表里，但缺了自动导入就废了
 REQUIRED.push(
@@ -46,4 +51,31 @@ if (missing.length || extra.length) {
   if (extra.length) console.error(`\nFAIL 包内出现不该发布的文件：\n  ${extra.join('\n  ')}`)
   process.exit(1)
 }
+// Nuxt 的 addImportsDir 直接扫描 runtime 声明：多导出一个 core 内部名，就会成为用户的
+// 全局自动导入候选；漏导出一个真实值，则会在运行时报「does not provide an export named」。
+const runtimeTypes = readFileSync(join(ROOT, 'dist/nuxt-runtime/composables/index.d.ts'), 'utf8')
+const runtimeValues = readFileSync(join(ROOT, 'dist/nuxt-runtime/composables/index.mjs'), 'utf8')
+const declarationNames = [...runtimeTypes.matchAll(/^export\s+(?:declare\s+)?(?:const|function|class|enum|type|interface)\s+([A-Za-z_$][\w$]*)/gm)]
+  .map((match) => match[1])
+const declaredValueNames = new Set(
+  [...runtimeTypes.matchAll(/^export\s+declare\s+(?:const|function)\s+([A-Za-z_$][\w$]*)/gm)]
+    .map((match) => match[1]),
+)
+const runtimeExportNames = new Set(
+  [...runtimeValues.matchAll(/^export\s*\{([\s\S]*?)\}\s*;?/gm)]
+    .flatMap((match) => match[1].split(','))
+    .map((entry) => entry.trim().split(/\s+as\s+/).at(-1))
+    .filter(Boolean),
+)
+const assertions = [
+  ['不得出现 export type 转发行', !/^export\s+type\s*\{/m.test(runtimeTypes)],
+  ['不得泄漏单/双字母导出名', declarationNames.every((name) => name.length > 1)],
+  ['值声明必须是 index.mjs 的真实导出', [...declaredValueNames].every((name) => runtimeExportNames.has(name))],
+]
+for (const [label, passed] of assertions) {
+  if (!passed) console.error(`FAIL Nuxt runtime 声明：${label}`)
+}
+if (assertions.some(([, passed]) => !passed)) process.exit(1)
+
 console.log('\nOK 发布清单符合 §9-11（exports 四子路径 + nuxt-runtime + 根文件，无越界项）')
+console.log('OK Nuxt runtime 声明：无 type 转发、无短别名泄漏、值声明与运行时导出一致')
