@@ -1,5 +1,21 @@
 # theme-switch-animation
 
+## 0.7.1
+
+### Patch Changes
+
+- 65c00e6: 统一 duration 输入校验，CSS 与清理定时器共用合法时长，非法值静默回落 750ms。
+- 162065a: 修复 theme-switch-animation/nuxt 类型声明的重复导出与压缩别名泄漏，并把自动导入面收窄到模块实际声明的值与类型。
+- b5d2366: 为四个子路径补 default 条件，并增加顶层 main/types 与 package.json 导出，兼容 CJS 与 node10 解析。
+- 7991f37: 收紧受控模式主题同步观察范围，并仅在接受期望主题值时判定成功，避免无关 data-* 变更造成假同步。
+- 6c4f8b8: QR_GRID_CELL_PX 改为复用 CELL_SIZE_DEFAULT，统一 QR_GRID 默认格距的单一来源。
+- 45ad911: 统一降级路径的错误语义：domUpdate 同步抛错时返回会 reject 的 finished，正常更新仍保持同步落地。
+- 5a4108d: 将 isDevEnvironment 收敛到 core 并公开导出，React 与 Vue 适配层复用同一实现。
+- c13a65a: 校验 animationType 与 easing 输入，非法值静默回落默认值，避免 CSS 注入面。
+- 7487edd: 为 blurMaskCache 增加 64 条 LRU 上限，避免长时间运行或反复调参时模块级缓存无界增长。
+- 615b94a: 补充 @nuxt/schema optional peerDependency，确保 Nuxt 模块声明可被消费者解析。
+- 5b4e60d: React 与 Vue 适配层在切换到受控模式时停止主题类观察器，避免双模式镜像互相覆盖。
+
 ## 0.7.0
 
 ### Minor Changes
