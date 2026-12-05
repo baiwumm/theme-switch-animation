@@ -1,4 +1,4 @@
-import { REVEAL_VAR, SWEEP_VAR, ThemeAnimationDirection, ThemeAnimationType } from './types'
+import { CELL_SIZE_DEFAULT, REVEAL_VAR, SWEEP_VAR, ThemeAnimationDirection, ThemeAnimationType } from './types'
 import type { ShapeAnimationType } from './types'
 
 export interface Point {
@@ -818,8 +818,8 @@ export interface QrGridMaskSpec {
   cellSize: string
 }
 
-/** QR_GRID 方块格距（px）：每格方块的最大边长，也是双层蒙版各自的平铺周期 */
-export const QR_GRID_CELL_PX = 64
+/** QR_GRID 方块格距（px）：与 options 默认值同源，避免两处常量漂移。 */
+export const QR_GRID_CELL_PX = CELL_SIZE_DEFAULT
 
 /** QR_GRID 各方向的锚定参数：推进轴（列/行）渐变角 + 垂直轴渐变角 */
 interface QrGridDirectionSpec {
