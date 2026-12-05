@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**36 / 39 项已完成**（剩余 3 项需推送或实机验收）
+- **当前状态**：**37 / 39 项已完成**（剩余 2 项需推送或实机验收）
 
 ---
 
@@ -85,7 +85,7 @@
 | P1 | P1-4 | `animationType` / `easing` 加输入校验 + 修正 `SECURITY.md` | M-2 | patch | ✅ |
 | P1 | P1-5 | `waitForThemeSync` 收紧观察属性与判定条件 | M-3 | patch | ✅ |
 | P1 | P1-6 | React / Vue 适配层在模式切换时停止 `observeThemeClass` | M-4 | patch | ✅ |
-| P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | 🔄 |
+| P2 | P2-1 | `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原） | M-6 | 不需要 | ✅ |
 | P2 | P2-2 | 补 `@nuxt/schema` 为 optional peerDependency | M-7 | patch | ✅ |
 | P2 | P2-3 | `exports` 补 `default` 条件 + 顶层 `main` / `types` 回退 | M-8 | patch | ✅ |
 | P2 | P2-4 | 修正文档与注释的脱节（roadmap / masks.ts / jsdom 31 / 参数计数） | M-10 | 不需要 | ✅ |
@@ -697,7 +697,7 @@ effect 的依赖数组是 `[]`。若组件挂载时是非受控、之后父组�
 
 ## 4. P2 — 验收工具链可信度 / 消费者解析兼容性 / 文档站质量
 
-### - [~] P2-1 · `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原）
+### - [x] P2-1 · `test:acceptance` 三处假绿（断言 / 注释 / 仿真还原）
 
 **来源**：M-6（中等）
 
@@ -750,10 +750,10 @@ pnpm test:acceptance    # 应稳定绿，且 cdp-measure 的 timeouts 分布被�
 
 - `pnpm lint`（根 eslint 覆盖 `scripts/`）应绿。
 
-2026-12-05 本地进展：`cdp-measure` 默认开启断言（超时率 >20% 或 p95 >300ms 即 exit 1，
-阈值可用 `ACCEPTANCE_MAX_TIMEOUT_RATE` / `ACCEPTANCE_MAX_P95_MS` 调整），并在 finally 中
-恢复 CPU/网络仿真、断开观察器；`cdp-nuxt93` 注释已改为手动配置事实。Node 语法检查与 lint
-通过。实机 Chrome + 三个 playground 服务验收待维护者授权后执行，暂标 `[~]`。
+2026-12-05 完成：`cdp-measure` 默认断言（超时率 >20% 或 p95 >300ms 即 exit 1）与
+finally 仿真还原已落地；`cdp-nuxt93` 注释已改为手动配置事实。实机验收通过：7 个脚本全绿，
+四档各 25 样本、0 超时，p95 分别为 6/27/42/41ms；Nuxt 组一 `dark` 与组二 `dark-mode`
+均通过。Vite preview 需绑定 `127.0.0.1` 才能被验收脚本访问（已按此启动）。
 
 **changeset**：**不需要**——`scripts/` 不进发布包。
 
