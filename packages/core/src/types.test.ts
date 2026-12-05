@@ -149,6 +149,13 @@ describe('resolveAnimationOptions', () => {
     })
   })
 
+  it('duration 非法值（负数 / NaN / 无穷）回落默认 750，0 有效', () => {
+    for (const duration of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(resolveAnimationOptions({ duration }).duration).toBe(750)
+    }
+    expect(resolveAnimationOptions({ duration: 0 }).duration).toBe(0)
+  })
+
   it('blurAmount 非法值（0 / 负数 / NaN / 无穷）回落默认 2', () => {
     for (const blurAmount of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(resolveAnimationOptions({ blurAmount }).blurAmount).toBe(2)

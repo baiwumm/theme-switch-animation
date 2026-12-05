@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**18 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1、P3-2）
+- **当前状态**：**19 / 39 项已完成**（P0 全部完成，P1-2 ~ P1-6，P2-2 ~ P2-4、P2-6 ~ P2-8，P3-1、P3-2、P3-4）
 
 ---
 
@@ -96,7 +96,7 @@
 | P3 | P3-1 | pnpm 配置三处脱节（autoInstallPeers / engines.pnpm / 过期 exclude） | M-15 | 不需要 | ✅ |
 | P3 | P3-2 | `isDevEnvironment` 三处重复收敛到 core 并导出 | L-1 | patch | ✅ |
 | P3 | P3-3 | `blurMaskCache` 加 LRU 上限 | L-2 | patch | ⬜ |
-| P3 | P3-4 | `duration` 的 CSS 侧与定时器侧 sanitize 统一 | L-4 | patch | ⬜ |
+| P3 | P3-4 | `duration` 的 CSS 侧与定时器侧 sanitize 统一 | L-4 | patch | ✅ |
 | P3 | P3-5 | `QR_GRID_CELL_PX` 与 `CELL_SIZE_DEFAULT` 单一来源 | L-5 | patch | ⬜ |
 | P3 | P3-6 | `apps/docs` 两个零引用依赖 + `components.json` 死别名 | L-7 | 不需要 | ⬜ |
 | P3 | P3-7 | `.gitignore` 补 `.env*` / `.freebuff/` / `.screenshots/` | L-8 | 不需要 | ⬜ |
@@ -1155,7 +1155,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ---
 
-### - [ ] P3-4 · `duration` 的 CSS 侧与定时器侧 sanitize 统一
+### - [x] P3-4 · `duration` 的 CSS 侧与定时器侧 sanitize 统一
 
 **来源**：L-4（低）
 

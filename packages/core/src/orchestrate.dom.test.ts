@@ -92,6 +92,18 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
     expect(styleNode()).toBeNull()
   })
 
+  it.each([Number.NaN, -100])('duration=%s 时 CSS 与清理定时器统一回落 750ms', async (duration) => {
+    installFakeViewTransition()
+    const result = runThemeTransition({ domUpdate: () => {}, options: { duration } })
+
+    expect(styleNode()!.textContent).toContain('--theme-switch-duration: 750ms;')
+    await result.finished
+    vi.advanceTimersByTime(749)
+    expect(styleNode()).not.toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(styleNode()).toBeNull()
+  })
+
   it('CIRCLE 以触发元素中心为圆心，并按视口尺寸计算终值', () => {
     installFakeViewTransition()
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(800)

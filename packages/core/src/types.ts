@@ -176,7 +176,7 @@ export function resolveAnimationOptions(options: ThemeAnimationOptions = {}): Re
   return {
     animationType: isValidAnimationType(options.animationType) ? options.animationType : THEME_ANIMATION_DEFAULTS.animationType,
     darkClassName: options.darkClassName ?? THEME_ANIMATION_DEFAULTS.darkClassName,
-    duration: options.duration ?? THEME_ANIMATION_DEFAULTS.duration,
+    duration: isValidDuration(options.duration) ? options.duration : THEME_ANIMATION_DEFAULTS.duration,
     easing: isValidEasing(options.easing) ? options.easing : THEME_ANIMATION_DEFAULTS.easing,
     blurAmount: isValidBlurAmount(options.blurAmount) ? options.blurAmount : THEME_ANIMATION_DEFAULTS.blurAmount,
     direction: isValidDirection(options.direction) ? options.direction : THEME_ANIMATION_DEFAULTS.direction,
@@ -202,6 +202,11 @@ function isValidReverse(value: boolean | 'auto' | undefined): value is boolean |
 /** animationType 只接受注册的 15 个字面量，非法值静默回落默认，避免注入不存在的动画名。 */
 function isValidAnimationType(value: ThemeAnimationType | undefined): value is ThemeAnimationType {
   return value !== undefined && Object.values(ThemeAnimationType).includes(value)
+}
+
+/** duration 必须有限且非负；CSS 与清理定时器共用同一 sanitize 结果。 */
+function isValidDuration(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value) && value >= 0
 }
 
 /** easing 必须是浏览器认可的 timing-function；SSR / Node 无 CSS.supports 时保守回落默认。 */
