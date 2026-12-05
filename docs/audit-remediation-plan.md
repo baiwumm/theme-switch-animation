@@ -7,7 +7,7 @@
 
 - **来源**：2026-12-04 全仓只读审计（0 阻断 / 6 严重 / 15 中等 / 12 低 / 10 建议）
 - **基线**：`9d4205a`（`HEAD == origin/main`），`package.json` version `0.7.0`
-- **当前状态**：**1 / 39 项已完成**（P0-2）
+- **当前状态**：**2 / 39 项已完成**（P0-2、P0-3）
 
 ---
 
@@ -76,7 +76,7 @@
 |---|---|---|---|---|---|
 | P0 | P0-1 | Nuxt 运行时 d.ts 改白名单导出 + 补产物断言 | S-1 + M-9 + L-3 | patch | ⬜ |
 | P0 | P0-2 | 修正 `finished` reject 语义的四处矛盾声明 | S-2 | 不需要 | ✅ |
-| P0 | P0-3 | 修正中文 README 主入口导入 `useThemeAnimation` 的错误 | S-3 | 不需要 | ⬜ |
+| P0 | P0-3 | 修正中文 README 主入口导入 `useThemeAnimation` 的错误 | S-3 | 不需要 | ✅ |
 | P0 | P0-4 | 修正文档站 Vue / Nuxt 快速开始样例 | S-4 | 不需要 | ⬜ |
 | P0 | P0-5 | 拆分 jitter-lab `--direction` 的两种语义 | S-5 | 不需要 | ⬜ |
 | P1 | P1-1 | 先合 PR #22，再评估 tar 8 override | S-6 | 不需要 | ⬜ |
@@ -246,7 +246,7 @@ grep -c "^export" dist/nuxt-runtime/composables/index.d.ts             # 应从 
 
 ---
 
-### - [ ] P0-3 · 修正中文 README 主入口导入 `useThemeAnimation` 的错误
+### - [x] P0-3 · 修正中文 README 主入口导入 `useThemeAnimation` 的错误
 
 **来源**：S-3（严重）
 

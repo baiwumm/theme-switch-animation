@@ -39,7 +39,9 @@
 
 ```bash
 pnpm add theme-switch-animation
-# React / Vue / Next.js 从主入口导入；Nuxt 3+ 走模块（自动导入，无需 import）
+# React / Next.js 从 theme-switch-animation/react 导入
+# Vue 从 theme-switch-animation/vue 导入
+# Nuxt 3+ 走模块（自动导入，无需 import）
 ```
 
 ## 🚀 快速开始
