@@ -85,12 +85,10 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 
 ## docs/ 约定（2026-09-24 定）
 
-- **docs/ 根目录只放活文档**：文件名固定、不带日期或版本号，长期更新。现有五个：
+- **docs/ 根目录只放活文档**：文件名固定、不带日期或版本号，长期更新。现有四个：
   `requirements.md`（需求 spec + §10 修订记录 = 全仓唯一的决策日志）、`next-steps.md`
   （**只装还开着的待办**，做完一项删一项）、`animation-roadmap.md`（类型冻结后的存档与重启门槛）、
-  `reverse-option-design.md`（reverse 语义规范与实现偏差记录）、
-  `svelte-integration-evaluation.md`（Svelte 接入评估与立项建议；**评估期临时文档**——接入验收发版后删除，
-  结论 / 决策 / 验收结果迁入 `requirements.md` §10，本清单随之改回四个）。
+  `reverse-option-design.md`（reverse 语义规范与实现偏差记录）。
 - **一次性报告**（阶段汇报、发布冒烟报告等）不进工作树：证据在 git 历史
   （`git log --all -- 'docs/**'`）永远可查；确需就地归档时移入 `docs/archive/` 且**保留原文件名**（改名断链）。
 - 文件名一律 kebab-case；发布类一次性报告命名 `release-x.y.z-<主题>-report.md`。
