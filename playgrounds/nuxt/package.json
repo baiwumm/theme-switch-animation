@@ -10,11 +10,11 @@
     "prepare": "node ./scripts/prepare.mjs"
   },
   "dependencies": {
-    "@nuxtjs/color-mode": "^4.1.0",
+    "@nuxtjs/color-mode": "^4.2.0",
     "theme-switch-animation": "workspace:*"
   },
   "devDependencies": {
-    "nuxt": "^4.6.4",
-    "vue-tsc": "^3.3.14"
+    "nuxt": "^4.7.1",
+    "vue-tsc": "^3.4.1"
   }
 }
