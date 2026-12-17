@@ -40,3 +40,16 @@
          easing linear 点一次 CIRCLE 收起，确认匀速（`var()` 缓动生效）。开「减弱动态效果」应直切且状态正确。
       3. **iOS Safari 18+**：重复上一步的核对点；圆心跟随点击位置（页面滚到中部再点）；
          横竖屏各收起一次，看边缘有无锯齿/线条（Apple GPU 合成路径与桌面不同）。
+
+## §3 框架接入（评估完成，待需求方拍板）
+
+- [ ] **Svelte 适配立项**：评估结论与完整方案见 `docs/svelte-integration-evaluation.md`
+      （可行；完整达标 2.5–4 人日，最小可用 1–1.5 人日；core 零改动）。
+      立项前需拍板两件事：**D1 路线**（store + action 纯 ESM vs 发布 runes 源码，推荐前者）、
+      **D2 peer 范围**（`svelte >=4` vs 仅 5，推荐 `>=4`）；可一并定 D3（受控 `isDark` 响应式形态）、
+      D4（是否配 playground + CDP 连点脚本）。
+      拍板后按文档 §7 里程碑推进：M1 适配层 + 单测 → M2 发布面（`./svelte` 子路径 + verify:package）
+      → M3 playground + 实机连点 → M4 文档/门面 + 发版（minor → 0.8.0）；同步 requirements.md
+      §4/§5/§6/§8/§9 与 §10 修订记录。
+      **收尾（2026-12-17 需求方定）**：验收通过并发版后**删除** `docs/svelte-integration-evaluation.md`，
+      评估结论 / 决策 / 验收结果记入 `requirements.md` §10，AGENTS.md docs 清单五 → 四，并删掉本条。
