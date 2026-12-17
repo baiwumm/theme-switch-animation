@@ -5,7 +5,7 @@
  * d.ts 块都会让数字漂移（历史上就因 rollup 新拆 uncontrolled-<hash> 块打破过"恰好 N 个"
  * 的不变量），而这两条判据表达的是真正的意图：源码与工程配置不许进包。
  *
- * 必备项从 package.json 的 exports 表推导（四子路径的 types + import），不写死路径，
+ * 必备项从 package.json 的 exports 表推导（各子路径的 types + import），不写死路径，
  * 避免 exports 调整后本脚本静默失效。
  */
 import { execSync } from 'node:child_process'
@@ -77,5 +77,5 @@ for (const [label, passed] of assertions) {
 }
 if (assertions.some(([, passed]) => !passed)) process.exit(1)
 
-console.log('\nOK 发布清单符合 §9-11（exports 四子路径 + nuxt-runtime + 根文件，无越界项）')
+console.log('\nOK 发布清单符合 §9-11（exports 五子路径 + nuxt-runtime + 根文件，无越界项）')
 console.log('OK Nuxt runtime 声明：无 type 转发、无短别名泄漏、值声明与运行时导出一致')

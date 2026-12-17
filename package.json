@@ -1,7 +1,7 @@
 {
   "name": "theme-switch-animation",
   "version": "0.7.1",
-  "description": "Theme switch animation library built on the View Transitions API. Works with React 18+, Vue 3+, Next.js and Nuxt 3+.",
+  "description": "Theme switch animation library built on the View Transitions API. Works with React 18+, Vue 3+, Svelte 4+, Next.js and Nuxt 3+.",
   "type": "module",
   "packageManager": "pnpm@11.24.0",
   "engines": {
@@ -26,6 +26,11 @@
       "import": "./dist/vue.mjs",
       "default": "./dist/vue.mjs"
     },
+    "./svelte": {
+      "types": "./dist/svelte.d.ts",
+      "import": "./dist/svelte.mjs",
+      "default": "./dist/svelte.mjs"
+    },
     "./nuxt": {
       "types": "./dist/nuxt.d.ts",
       "import": "./dist/nuxt.mjs",
@@ -42,6 +47,7 @@
     "@nuxt/schema": ">=3",
     "react": ">=18",
     "react-dom": ">=18",
+    "svelte": ">=4",
     "vue": ">=3"
   },
   "peerDependenciesMeta": {
@@ -52,6 +58,9 @@
       "optional": true
     },
     "vue": {
+      "optional": true
+    },
+    "svelte": {
       "optional": true
     },
     "@nuxt/kit": {
@@ -86,6 +95,8 @@
     "transition",
     "react",
     "vue",
+    "svelte",
+    "sveltekit",
     "nextjs",
     "nuxt",
     "typescript"
