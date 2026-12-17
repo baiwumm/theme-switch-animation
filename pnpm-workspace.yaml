@@ -39,5 +39,9 @@ overrides:
 
 # semver@6.3.1（2023-07 发布，nuxt 3 的依赖）无 provenance，semver 自 7.5.1（2024）
 # 起才携带证明；6.x 全线无证明属早期发布的正常情况，精确排除这一个版本。
+# chokidar@4.0.3（2024-12 发布，svelte-check@4.8.1 的传递依赖，仅 playgrounds/svelte 本地
+# typecheck 用、不进发布包）无 provenance 而 4.0.1 有，触发 no-downgrade；paulmillr/chokidar
+# 老牌包，精确排除该版本。
 trustPolicyExclude:
   - 'semver@6.3.1'
+  - 'chokidar@4.0.3'

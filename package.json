@@ -75,7 +75,7 @@
     "postbuild": "node scripts/copy-nuxt-runtime.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:acceptance": "node scripts/cdp-consistency.mjs && node scripts/cdp-darkcycle.mjs && node scripts/cdp-hydration.mjs && node scripts/cdp-measure.mjs && node scripts/cdp-vue-rapid.mjs && node scripts/cdp-nuxt93.mjs && node scripts/cdp-nuxt-animtypes.mjs",
+    "test:acceptance": "node scripts/cdp-consistency.mjs && node scripts/cdp-darkcycle.mjs && node scripts/cdp-hydration.mjs && node scripts/cdp-measure.mjs && node scripts/cdp-vue-rapid.mjs && node scripts/cdp-svelte-rapid.mjs && node scripts/cdp-nuxt93.mjs && node scripts/cdp-nuxt-animtypes.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "verify:package": "node scripts/verify-package.mjs",

@@ -8,13 +8,13 @@
 + `reverse`（`boolean | 'auto'`，接入 11 类：CIRCLE / FAN / RIPPLE / CLOCK_SWEEP / CURTAIN /
 SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感见 README「🎬 动画类型」表）。
 
-- **发布包就是仓库根**的 `package.json`（exports `.` / `./react` / `./vue` / `./nuxt` 四个子路径，ESM-only）。
-- `packages/{core,react,vue,nuxt}` 是**私有内部包**（`@theme-switch-animation/*`）：core 框架无关实现
-  （types / masks / styles / orchestrate），react / vue 薄适配，nuxt 模块壳。
+- **发布包就是仓库根**的 `package.json`（exports `.` / `./react` / `./vue` / `./svelte` / `./nuxt` 五个子路径，ESM-only）。
+- `packages/{core,react,vue,svelte,nuxt}` 是**私有内部包**（`@theme-switch-animation/*`）：core 框架无关实现
+  （types / masks / styles / orchestrate），react / vue / svelte 薄适配，nuxt 模块壳。
 - `apps/docs` 文档站（Next.js 静态导出；main 提交命中 `apps/docs/**` / `packages/**` / 根构建配置时，
   由 `deploy-docs.yml` 强推 `docs-release`，触发腾讯云 EdgeOne 构建发布到
   theme-switch-animation.baiwumm.com）。
-- `playgrounds/{react,vue,next,nuxt}` 四个框架的实机试验场。
+- `playgrounds/{react,vue,svelte,next,nuxt}` 五个框架的实机试验场。
 - 环境：pnpm（`packageManager` 字段为准）。**本地开发要 Node ≥22.13**（开发工具链的硬要求，
   CI 跑 22 / 24 双矩阵）；`engines.node >= 18` 描述的是发布产物消费者的环境，不是开发环境。
 
@@ -36,7 +36,7 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 | 文档站 / 试验场 typecheck | `pnpm -C apps/docs typecheck`、各 `playgrounds/*` 的 `pnpm -C <dir> typecheck`（CI 已逐步兜底，见 ci.yml「Typecheck docs & playgrounds」） |
 | 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 12 个）；`pnpm eslint <file>` |
 | 产物校验 | `pnpm verify:package`（build 之后跑；**必须用 `pnpm build`**——postbuild 要拷 nuxt runtime，`npx tsup` 会绕过它） |
-| 实机验收 | `pnpm test:acceptance`（7 个 CDP 脚本，需本机 Chrome） |
+| 实机验收 | `pnpm test:acceptance`（8 个 CDP 脚本，需本机 Chrome；Svelte playground 预览端口 5225） |
 | 发版 | `pnpm changeset` → `pnpm changeset version` → commit → 经 PR 合进 main → 推 `v*` tag |
 
 ### 文档站部署（腾讯云 EdgeOne）
@@ -119,6 +119,6 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
   历史是另一次显式决定。
 - 根 `eslint` 管 `packages/`、`scripts/` 与 `playgrounds/`；`apps/docs` 用自己的 biome
   （`pnpm -C apps/docs lint`，存量诊断已于 2026-11-03 收敛转绿，保持常绿、新诊断即修）。typecheck 盲区已由 CI 补位：
-  `ci.yml` 的「Typecheck docs & playgrounds」步逐目录跑 `apps/docs` + 四个 playground 的
+  `ci.yml` 的「Typecheck docs & playgrounds」步逐目录跑 `apps/docs` + 五个 playground 的
   `typecheck`（根 `tsc --noEmit` 只覆盖 `packages/*/src`）；改完文档站在本地仍应跑
   `pnpm -C apps/docs typecheck` 与 `pnpm -C apps/docs lint`，不必再等 CI 报红。

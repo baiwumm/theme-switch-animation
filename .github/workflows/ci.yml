@@ -70,5 +70,6 @@ jobs:
           pnpm -C apps/docs typecheck
           pnpm -C playgrounds/react typecheck
           pnpm -C playgrounds/vue typecheck
+          pnpm -C playgrounds/svelte typecheck
           pnpm -C playgrounds/next typecheck
           pnpm -C playgrounds/nuxt typecheck

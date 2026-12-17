@@ -1,0 +1,22 @@
+{
+  "name": "@theme-switch-animation/playground-svelte",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -w run build && vite",
+    "build": "pnpm -w run build && vite build",
+    "preview": "pnpm -w run build && vite preview",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "theme-switch-animation": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8"
+  }
+}
