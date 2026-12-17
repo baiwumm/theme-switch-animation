@@ -24,6 +24,7 @@ body:
         - reverse 扩面
         - React 适配
         - Vue 适配
+        - Svelte 适配
         - Nuxt 模块
         - API / 类型声明
         - 文档站与画廊

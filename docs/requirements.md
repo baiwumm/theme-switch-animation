@@ -23,7 +23,7 @@
 > 技术风险低，结论已随 0.1.0 发布实证。原始逐条调研记录见 git 历史（本文档早期版本），要点存档：
 
 - **核心机制**：View Transitions API（`document.startViewTransition`）+ 对 `::view-transition-new(root)` 做 **mask 动画**，约 95% 代码与框架无关。
-- **框架差异仅两处**：React 转场回调内 `flushSync` 强制同步渲染；Vue 回调写 `async () => { ...; await nextTick() }`。
+- **框架差异仅三处**：React 转场回调内 `flushSync` 强制同步渲染；Vue 回调写 `async () => { ...; await nextTick() }`；Svelte 回调写 `async () => { ...; await tick() }`（v1.28）。
 - **兼容**：View Transitions 已 Baseline 2025（Chrome/Edge 111+、Safari 18+、Firefox 144+），不支持或 `prefers-reduced-motion: reduce` 时降级直切。
 - **WebKit 硬约束**：忽略转场伪元素上的 clip-path 与 WAAPI，只能用 mask 动画；`linear()` 缓动需双 `animation:` 声明降级；主题 class 必须在转场回调内同步生效，否则截图捕获旧主题。
 
@@ -56,7 +56,7 @@ theme-switch-animation/                  # 仓库名 = 包名
 │               └── index.ts            # 从 core/vue 重新导出，供自动导入扫描
 ├── playgrounds/                        # react / vue / svelte / next（next-themes）/ nuxt（color-mode）
 ├── apps/docs/                          # 文档站（Next.js，每种动画 live demo，push main 由腾讯云 EdgeOne 自动构建发布）
-├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计）
+├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计 / svelte 评估）
 ├── package.json                        # 根包 = 发布包 theme-switch-animation
 └── tsup.config.ts / vitest / changesets / CI
 ```
@@ -307,7 +307,7 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
   `animation: <name> var(--theme-switch-duration, 750ms) var(--theme-switch-easing, ease-in-out) both;`
   两个变量定义在同一份样式表的 `:root` 规则里。用户传任意合法 timing-function（`cubic-bezier(...)`、`linear(...)`、`steps(...)`）直接生效，零字符串拼接。说明：点击坐标和蒙版终尺寸是逐次计算的运行时值，仍需插值进 keyframes——变量化只覆盖 duration / easing 两项。
 - **样式生命周期**：固定 styleId，注入前先移除旧节点（防快速连点叠加样式），转场结束后 `setTimeout(duration)` 清理。
-- **SSR 安全**：core 全部入口有 `typeof window/document` 守卫；React 侧要求 `'use client'`，Vue composable 天然客户端安全。
+- **SSR 安全**：core 全部入口有 `typeof window/document` 守卫；React 侧要求 `'use client'`，Vue composable 天然客户端安全；Svelte 适配仅在 `onMount` 内触碰浏览器 API（服务端 no-op），SvelteKit SSR 安全。
 - **非受控持久化**：`localStorage` key 为 `'theme-switch-animation'`（v1.2 修订 #1）。
 
 ## 8. 里程碑（v1.1 修订 #4：Phase 2 拆分）

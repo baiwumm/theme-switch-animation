@@ -1,5 +1,5 @@
 name: 🐞 Bug report
-description: 报告一个可复现的问题（动画引擎、React / Vue / Nuxt 适配、构建产物或文档站）
+description: 报告一个可复现的问题（动画引擎、React / Vue / Svelte / Nuxt 适配、构建产物或文档站）
 title: "[Bug] "
 labels: ["bug"]
 body:
@@ -17,6 +17,7 @@ body:
         - core 蒙版 / 动画引擎（packages/core）
         - React 适配（theme-switch-animation/react）
         - Vue 适配（theme-switch-animation/vue）
+        - Svelte 适配（theme-switch-animation/svelte）
         - Nuxt 模块（theme-switch-animation/nuxt）
         - Next.js（App Router）
         - 类型声明 / 包导出 / 构建产物
@@ -27,7 +28,7 @@ body:
     id: version
     attributes:
       label: 版本
-      description: 包版本（`pnpm ls theme-switch-animation` 或 package.json），以及框架版本（react / vue / nuxt / next）。
+      description: 包版本（`pnpm ls theme-switch-animation` 或 package.json），以及框架版本（react / vue / svelte / nuxt / next）。
       placeholder: theme-switch-animation 0.6.0 · react 19.3.0
     validations:
       required: true
@@ -88,7 +89,7 @@ body:
     id: steps
     attributes:
       label: 复现步骤
-      description: 最好能给最小复现（playgrounds/react 或 playgrounds/vue 起一个页面）。
+      description: 最好能给最小复现（playgrounds/react、playgrounds/vue 或 playgrounds/svelte 起一个页面）。
       placeholder: |
         1. ...
         2. ...

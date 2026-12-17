@@ -10,7 +10,7 @@
 
 https://github.com/baiwumm/theme-switch-animation/security/advisories/new
 
-请写明：受影响的版本、框架（React / Vue / Next.js / Nuxt）、复现步骤、以及你预期的
+请写明：受影响的版本、框架（React / Vue / Svelte / Next.js / Nuxt）、复现步骤、以及你预期的
 影响面。PoC 里请使用伪造数据，不要贴真实站点的凭证或用户数据。
 
 这是个人维护的项目，响应是尽力而为的：收到后会在 advisory 里给确认，修复前请留出

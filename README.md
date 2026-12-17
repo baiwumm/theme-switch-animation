@@ -93,18 +93,6 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 </template>
 ```
 
-### 💚 Nuxt 3+
-
-```ts
-// nuxt.config.ts
-export default defineNuxtConfig({
-  modules: ['theme-switch-animation/nuxt'],
-})
-```
-
-`useThemeAnimation`, `ThemeAnimationType`, `SKIP_TRANSITION`, `observeThemeClass` and
-`THEME_STORAGE_KEY` are auto-imported.
-
 ### 🧡 Svelte 4+ / SvelteKit
 
 ```svelte
@@ -123,6 +111,18 @@ export default defineNuxtConfig({
 `trigger` is an action (`use:trigger`), and `isDark` / `finished` are readable stores. Svelte 4 uses
 `on:click` instead of `onclick`. In controlled mode `isDark` accepts a boolean (read lazily from
 options) or a `Readable<boolean>` store.
+
+### 💚 Nuxt 3+
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['theme-switch-animation/nuxt'],
+})
+```
+
+`useThemeAnimation`, `ThemeAnimationType`, `SKIP_TRANSITION`, `observeThemeClass` and
+`THEME_STORAGE_KEY` are auto-imported.
 
 ## 🎬 Animation types
 

@@ -71,6 +71,8 @@ const assertions = [
   ['不得出现 export type 转发行', !/^export\s+type\s*\{/m.test(runtimeTypes)],
   ['不得泄漏单/双字母导出名', declarationNames.every((name) => name.length > 1)],
   ['值声明必须是 index.mjs 的真实导出', [...declaredValueNames].every((name) => runtimeExportNames.has(name))],
+  // 防入口声明被当共享块内联（v1.28 加 ./svelte 时曾漏列 svelte.d.ts，Svelte 适配声明混进 Nuxt runtime 声明）
+  ['声明不含 svelte 入口泄漏', !/svelte/i.test(runtimeTypes)],
 ]
 for (const [label, passed] of assertions) {
   if (!passed) console.error(`FAIL Nuxt runtime 声明：${label}`)

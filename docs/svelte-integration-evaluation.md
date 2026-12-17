@@ -257,3 +257,9 @@
   6. 实机验收：`cdp-svelte-rapid.mjs` 在无头 Chrome 跑通基线 + CPU 4x 两轮（15 按钮、状态一致、0 报错）；
      单次点击探针确认样式注入 + `document.getAnimations()` 有 2 个 View Transition 动画活跃。
   7. `requirements.md` §8 按 2026-09-24 注保持规划原貌未更新，里程碑记在 §10 v1.28。
+  8. **文档漂移复核（2026-12-17）**：发现并修复 `scripts/copy-nuxt-runtime.mjs` 的 `entryChunks` 手写清单
+     漏列 `svelte.d.ts`——Svelte 入口声明被当作共享类型块内联进 `dist/nuxt-runtime/composables/index.d.ts`
+     （连同被剥掉 import 的 `Action` / `Readable` 类型）；改为从 `package.json` exports 推导入口集合，
+     并在 `verify-package.mjs` 增加「声明不含 svelte 入口泄漏」断言。同步修复门面计数（hero 框架适配
+     4 → 5）、`layout.tsx` keywords、GitHub issue/discussion 模板、`SECURITY.md`、CI 注释、requirements
+     §2/§4/§7 当前态描述；README 双语 Svelte 小节顺序对齐。
