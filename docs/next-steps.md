@@ -41,15 +41,14 @@
       3. **iOS Safari 18+**：重复上一步的核对点；圆心跟随点击位置（页面滚到中部再点）；
          横竖屏各收起一次，看边缘有无锯齿/线条（Apple GPU 合成路径与桌面不同）。
 
-## §3 框架接入（评估完成，待需求方拍板）
+## §3 框架接入（已立项，分支 `feat/svelte-adapter` 实现完成，待合并发版）
 
-- [ ] **Svelte 适配立项**：评估结论与完整方案见 `docs/svelte-integration-evaluation.md`
-      （可行；完整达标 2.5–4 人日，最小可用 1–1.5 人日；core 零改动）。
-      立项前需拍板两件事：**D1 路线**（store + action 纯 ESM vs 发布 runes 源码，推荐前者）、
-      **D2 peer 范围**（`svelte >=4` vs 仅 5，推荐 `>=4`）；可一并定 D3（受控 `isDark` 响应式形态）、
-      D4（是否配 playground + CDP 连点脚本）。
-      拍板后按文档 §7 里程碑推进：M1 适配层 + 单测 → M2 发布面（`./svelte` 子路径 + verify:package）
-      → M3 playground + 实机连点 → M4 文档/门面 + 发版（minor → 0.8.0）；同步 requirements.md
-      §4/§5/§6/§8/§9 与 §10 修订记录。
+- [ ] **Svelte 适配（2026-12-17 立项）**：评估结论与完整方案见 `docs/svelte-integration-evaluation.md`
+      （可行；core 零改动）。决策：D1 store + action 纯 ESM、D2 peer `svelte >=4`、D3 懒读 options + 兼容
+      `Readable<boolean>`、D4 配 playground + CDP 连点脚本。
+      进展：分支 `feat/svelte-adapter` 已完成 M1–M4（适配层 + 34 例单测、`./svelte` 发布面 + changeset minor、
+      `playgrounds/svelte` + `scripts/cdp-svelte-rapid.mjs`、README 双语 + 文档站门面）；门禁四件套 +
+      `verify:package` + docs typecheck/lint/build + 五 playground typecheck + 实机连点验收（基线 + CPU 4x）
+      均通过；待评审合并 main 并发版 0.8.0。
       **收尾（2026-12-17 需求方定）**：验收通过并发版后**删除** `docs/svelte-integration-evaluation.md`，
       评估结论 / 决策 / 验收结果记入 `requirements.md` §10，AGENTS.md docs 清单五 → 四，并删掉本条。

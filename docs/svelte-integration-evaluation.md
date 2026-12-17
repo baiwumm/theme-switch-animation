@@ -1,6 +1,6 @@
 # Svelte 接入评估与立项建议
 
-> 评估日期：2026-12-17 · 状态：**已立项**（2026-12-17 需求方拍板，分支 `feat/svelte-adapter` 实施）。
+> 评估日期：2026-12-17 · 状态：**已立项，实现完成待合并发版**（2026-12-17 需求方拍板，分支 `feat/svelte-adapter` 实施）。
 > 决策：D1 = A（store + action 纯 ESM）；D2 = `svelte >=4`；D3 = 懒读 options + 兼容 `Readable<boolean>`；
 > D4 = 配 playground + CDP 连点脚本。
 > 依据：只读调研仓库现状 + Svelte 5 官方文档与包源码（版本与链接见 §8）。
