@@ -12,7 +12,8 @@
 Theme switching, but as an animation: the new theme is revealed over the old one by a mask — a
 circle, a polygon, blinds, a ripple, a clock sweep, a curtain — instead of a hard flip. Built on the
 browser's [View Transitions API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API).
-15 animation types, 11 of them support `reverse`. React 18+, Vue 3+, Next.js (App Router), Nuxt 3+.
+15 animation types, 11 of them support `reverse`. React 18+, Vue 3+, Svelte 4+ (incl. SvelteKit),
+Next.js (App Router), Nuxt 3+.
 
 <p align="center">
   <a href="https://v.douyin.com/Wz6_MZOcwOE/">
@@ -26,7 +27,7 @@ browser's [View Transitions API](https://developer.mozilla.org/en-US/docs/Web/AP
 
 ## ✨ Features
 
-- 🔀 **Cross-framework** — one framework-agnostic core, thin adapters: React hook, Vue composable, Nuxt module with auto-imports.
+- 🔀 **Cross-framework** — one framework-agnostic core, thin adapters: React hook, Vue composable, Svelte action + stores, Nuxt module with auto-imports.
 - 🎨 **15 mask animations** — circle / polygon family, strips, scan, cell grid, ripple, clock sweep, fan, curtain; see the table below.
 - 🔌 **Controlled mode** — works with `next-themes` and `@nuxtjs/color-mode`; the library never owns your theme state.
 - 🔄 **Multi-instance & cross-tab sync** — in uncontrolled mode `isDark` mirrors the `<html>` class; other tabs sync over `storage`.
@@ -104,6 +105,25 @@ export default defineNuxtConfig({
 `useThemeAnimation`, `ThemeAnimationType`, `SKIP_TRANSITION`, `observeThemeClass` and
 `THEME_STORAGE_KEY` are auto-imported.
 
+### 🧡 Svelte 4+ / SvelteKit
+
+```svelte
+<script lang="ts">
+  import { ThemeAnimationType, createThemeAnimation } from 'theme-switch-animation/svelte'
+
+  const { trigger, toggleTheme, isDark } = createThemeAnimation({
+    animationType: ThemeAnimationType.CIRCLE,
+    reverse: 'auto',
+  })
+</script>
+
+<button use:trigger onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
+```
+
+`trigger` is an action (`use:trigger`), and `isDark` / `finished` are readable stores. Svelte 4 uses
+`on:click` instead of `onclick`. In controlled mode `isDark` accepts a boolean (read lazily from
+options) or a `Readable<boolean>` store.
+
 ## 🎬 Animation types
 
 | Types | What it looks like | Options |
@@ -138,8 +158,8 @@ Type-specific: `blurAmount` (2, positive finite), `slatWidth` (72, 16–200), `c
 `cellShape` (`'square' | 'dot'`, default `'square'`), `waveWidth` (18, 8–60), `bladeCount`
 (8, 4–16 integer). Unknown or out-of-range values silently fall back to the default.
 
-Returns `{ ref, toggleTheme, isDark, finished }` — Vue exposes `triggerRef`, and `isDark` /
-`finished` are refs there.
+Returns `{ ref, toggleTheme, isDark, finished }` — Vue exposes `triggerRef`, with `isDark` /
+`finished` as refs; Svelte exposes `trigger` (an action), with `isDark` / `finished` as readable stores.
 
 ### Lower-level exports
 

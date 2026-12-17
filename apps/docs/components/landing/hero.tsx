@@ -96,7 +96,7 @@ export function HeroSection() {
               style={{ animationDelay: '160ms' }}
               type="body-sm"
             >
-              15 种形状揭开新主题，React / Vue / Next.js / Nuxt 通用。
+              15 种形状揭开新主题，React / Vue / Svelte / Next.js / Nuxt 通用。
             </Typography>
 
             <InstallCommand />

@@ -21,6 +21,10 @@ const FAQS = [
     a: 'options 必须是响应式来源：用 reactive() 包装并以 watchEffect 同步外部状态。传普通对象字面量会按 setup 时的快照工作（模式判定已改为动态 computed，但仍需响应式来源才能随后续更新走）——这是最常见的接入错误。',
   },
   {
+    q: 'Svelte 里受控模式的 isDark 不更新？',
+    a: 'Svelte 版 isDark 可传布尔或 Readable<boolean> store：传布尔时适配层每次切换懒读 options（getter 对象 / 可变 options 对象 / Svelte 5 $props() 对象均可，普通对象字面量是创建时的快照）；要随外部状态变化自动更新 $isDark，直接传 store（如 writable(false) 或外部主题库的 store）。',
+  },
+  {
     q: '为什么 STAR 的最终覆盖范围比 magicui 大？',
     a: '本库的 mask 在转场结束后才移除（fill both），星形的内凹谷方向必须也能盖住视口最远角，否则末帧角落会透出旧主题；magicui 的 clip-path 随转场组销毁，没有这个约束。形状与朝向保持一致，仅终尺寸更大。',
   },

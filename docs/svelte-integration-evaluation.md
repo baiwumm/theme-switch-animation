@@ -41,7 +41,7 @@
 | 状态容器 | `useState` / `useRef` | `ref` / `computed` / `shallowRef` | `writable` / `readable` + `get`（`svelte/store`） |
 | 生命周期 | `useEffect` | `onMounted` / `onUnmounted` + `watch` | `onMount` 返回值做清理（服务端 no-op） |
 | 转场回调内等 DOM 更新 | `flushSync()` | `await nextTick()` | `await tick()` |
-| 触发元素绑定 | `ref` | `triggerRef` | `use:trigger`（action，同一函数可作 Svelte 5.29+ attachment） |
+| 触发元素绑定 | `ref` | `triggerRef` | `use:trigger`（action） |
 
 模式判定（`resolveMode`）、受控协议、降级、多实例 / 跨标签页同步与 React / Vue 版完全同构，只是
 换成 Svelte 的状态容器与生命周期原语。
@@ -92,8 +92,8 @@
   不能依赖它，转场等待只能用 `tick`；仅支持 5 时才可直接用 `flushSync`。
 - **`onMount`** 在服务端入口是 noop；`onDestroy` 服务端会访问 `ssr_context`，因此适配层用
   `onMount(() => { ...; return cleanup })` 的清理返回值更稳，不必引 `onDestroy`。
-- **`use:` action** 在 Svelte 5 仍支持（5.29+ 推荐 attachments，但不废弃 actions）；action 与
-  attachment 的函数形状兼容（`(node) => void | cleanup`）。
+- **`use:` action** 在 Svelte 5 仍支持（5.29+ 推荐 attachments，但不废弃 actions）；实现用返回
+  `{ destroy }` 的经典 action 形态，Svelte 4 / 5 通用（attachment 的清理函数形态 Svelte 4 不支持）。
 
 ## 4. 建议 API 形态
 
@@ -126,7 +126,7 @@
 | --- | --- | --- |
 | 适配层 | `packages/svelte/src/index.ts`（~150 行）+ `packages/svelte/package.json` | 0.5–1 天 |
 | 构建 / 发布 | `tsup.config.ts` entry + external；根 `package.json` exports / peer / peerMeta / keywords / description / devDeps；`verify-package.mjs` 文案；锁文件更新 | 0.5 天 |
-| 单测 | `packages/svelte/src/useThemeAnimation.test.ts`（平移 Vue 版 15 个用例）+ `ssr.test.ts`；根 devDeps 加 `svelte` / `@sveltejs/vite-plugin-svelte` / `@testing-library/svelte`；`vitest.config.ts` 加 Svelte 插件（或独立 vitest project 隔离） | 0.5–1 天 |
+| 单测 | `packages/svelte/src/createThemeAnimation.test.ts`（平移 Vue 版 15 个用例）+ `ssr.test.ts`；根 devDeps 加 `svelte` / `@sveltejs/vite-plugin-svelte` / `@testing-library/svelte`；`vitest.config.ts` 加 Svelte 插件（或独立 vitest project 隔离） | 0.5–1 天 |
 | Playground + 实机 | `playgrounds/svelte`（Vite + Svelte 5，规模同 `playgrounds/vue` 约 500 行）；`svelte-check` typecheck；CI「Typecheck docs & playgrounds」加一行；可选 `scripts/cdp-svelte-rapid.mjs`（仿 `cdp-vue-rapid.mjs`：3 秒 10 连击 + CPU 4x）并接入 `test:acceptance` | 0.5–1 天 |
 | 文档 / 门面 | `README.md`、`docs/README.zh-CN.md`、`apps/docs`（quick-start 第 4 个 tab + `framework-icons.tsx` + hero / features / faq + `constants/site.ts`）、`AGENTS.md`、`package.json` description / keywords、`requirements.md` §4 / §5 / §6 / §9 / §10 | 0.5 天 |
 | **合计** | 完整达标 **2.5–4 人日**；最小可用（适配层 + 构建 + 文档）**1–1.5 人日** | |
@@ -181,7 +181,7 @@
 
 | 批次 | 内容 | 完成判据 |
 | --- | --- | --- |
-| M1 适配层 + 单测 | `packages/svelte/{package.json,src/index.ts,src/useThemeAnimation.test.ts,src/ssr.test.ts}`；`tsup.config.ts`、`vitest.config.ts`、根 devDeps | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` 全绿 |
+| M1 适配层 + 单测 | `packages/svelte/{package.json,src/index.ts,src/createThemeAnimation.test.ts,src/ssr.test.ts}`；`tsup.config.ts`、`vitest.config.ts`、根 devDeps | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` 全绿 |
 | M2 发布面 | 根 `package.json` exports `./svelte` + optional peer + peerMeta + keywords / description；`verify-package.mjs` 文案；changeset（minor） | `pnpm verify:package` 通过（pack 清单含 `dist/svelte.mjs` + `dist/svelte.d.ts`，五子路径可解析） |
 | M3 Playground + 实机 | `playgrounds/svelte`（Vite + Svelte 5，15 类型按钮）；scripts `dev/build/preview/typecheck`（`svelte-check`）；CI 加 `pnpm -C playgrounds/svelte typecheck`；可选 `scripts/cdp-svelte-rapid.mjs` + 根 `test:acceptance` 串联（端口约定如 5225） | 连点验收与引擎矩阵不受影响；实机通过 |
 | M4 文档 / 门面 + 发版 | README 双语、apps/docs（quick-start 第 4 tab + icons + hero / features / faq / site.ts）、AGENTS.md；changeset version → 0.8.0；合并后打 `v0.8.0` tag；**发版验收通过后删除本文档，结论 / 决策 / 验收结果迁入 requirements §10** | 门禁四件套 + docs typecheck / lint / build + 五 playground typecheck 全绿；tag 触发 release 全绿；文档已按生命周期删除并归档结论 |
@@ -200,7 +200,7 @@
 ### 7.4 涉及文件清单
 
 - **新增**：`packages/svelte/package.json`、`packages/svelte/src/index.ts`、
-  `packages/svelte/src/useThemeAnimation.test.ts`、`packages/svelte/src/ssr.test.ts`、
+  `packages/svelte/src/createThemeAnimation.test.ts`、`packages/svelte/src/ssr.test.ts`、
   `playgrounds/svelte/*`（`package.json` / `vite.config.ts` / `svelte.config.js` / `tsconfig.json` /
   `index.html` / `src/main.ts` / `src/App.svelte` / `src/ThemeButton.svelte` / `src/playground.css`）、
   `scripts/cdp-svelte-rapid.mjs`（可选）。
@@ -235,3 +235,25 @@
   - `https://unpkg.com/svelte/src/internal/client/runtime.js`（客户端 `tick()` 实现）
   - `https://testing-library.com/docs/svelte-testing-library/setup`（Vitest + 插件配置）
 - 说明：本次评估只读，未运行构建 / 测试，也未改动任何代码；版本与文档事实以 2026-12-17 查询为准。
+
+## 9. 实施记录（2026-12-17，分支 `feat/svelte-adapter`）
+
+- **落地范围**：`packages/svelte/src/index.ts`（`createThemeAnimation`，约 220 行含注释）、
+  `packages/svelte/src/createThemeAnimation.test.ts`（32 例）+ `ssr.test.ts`（2 例）、
+  `packages/svelte/src/__tests__/{ThemeButton,ControlledToggle,FinishedProbe}.svelte`、
+  `playgrounds/svelte/*`、`scripts/cdp-svelte-rapid.mjs`、`packages/svelte/package.json`。
+- **与评估稿的实现偏差 / 落地细节**：
+  1. 测试文件命名为 `createThemeAnimation.test.ts`（函数名即 `createThemeAnimation`），未沿用
+     `useThemeAnimation.test.ts`。
+  2. `vitest.config.ts` 改用 `test.projects` 拆出 `svelte` / `svelte-ssr` 两个 project：`svelteTesting()`
+     会往 `resolve.conditions` 插入 `browser`，全局生效时实测 React 受控 3 例转红；SSR project 不带
+     browser 条件以解析 `svelte` 服务端构建（`onMount` / `tick` 为 no-op）。
+  3. D3 落地为「懒读 options + 接受 `Readable<boolean>` store」：store 在 `onMount` 里订阅并镜像到内部
+     `isDark`，卸载退订；布尔按每次切换读取 options（getter / 可变对象 / Svelte 5 `$props()` 对象均可）。
+  4. `trigger` action 返回 `{ destroy }` 并在卸载时清空引用（避免残留节点 `getBoundingClientRect()` 全 0
+     把圆心算到左上角）；不追求兼容 Svelte 5.29+ `{@attach}`。
+  5. `pnpm-workspace.yaml` 的 `trustPolicyExclude` 新增 `chokidar@4.0.3`：`svelte-check@4.8.1` 的传递依赖，
+     无 provenance 而 4.0.1 有，触发 `no-downgrade`（仅本地 typecheck 工具链，不进发布包）。
+  6. 实机验收：`cdp-svelte-rapid.mjs` 在无头 Chrome 跑通基线 + CPU 4x 两轮（15 按钮、状态一致、0 报错）；
+     单次点击探针确认样式注入 + `document.getAnimations()` 有 2 个 View Transition 动画活跃。
+  7. `requirements.md` §8 按 2026-09-24 注保持规划原貌未更新，里程碑记在 §10 v1.28。

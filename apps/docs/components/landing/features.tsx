@@ -15,8 +15,8 @@ const FEATURES = [
     icon: Layers,
     title: '跨框架',
     description:
-      '一套核心，四种用法：React / Vue composable、Next.js 受控示例、Nuxt 模块自动导入。',
-    tags: ['React 18+', 'Vue 3+', 'Next.js', 'Nuxt 3+'],
+      '一套核心，五种用法：React / Vue / Svelte 适配、Next.js 受控示例、Nuxt 模块自动导入。',
+    tags: ['React 18+', 'Vue 3+', 'Svelte 4+', 'Next.js', 'Nuxt 3+'],
   },
   {
     icon: Sparkles,
@@ -29,8 +29,8 @@ const FEATURES = [
     icon: PlugZap,
     title: '受控模式',
     description:
-      '不独占主题状态：next-themes 与 @nuxtjs/color-mode 用户直接接入，300ms 未同步自动直切。',
-    tags: ['next-themes', '@nuxtjs/color-mode'],
+      '不独占主题状态：next-themes、@nuxtjs/color-mode 等外部主题系统直接接入，300ms 未同步自动直切。',
+    tags: ['next-themes', '@nuxtjs/color-mode', 'Svelte stores'],
   },
   {
     icon: Link2,
@@ -61,7 +61,7 @@ export function FeaturesSection() {
       <div className="mx-auto w-full max-w-6xl px-6 py-20 sm:py-24">
         <SectionHeader
           eyebrow="01 / 特性"
-          sub="约 95% 代码与框架无关，两个薄适配层覆盖 React 与 Vue 生态。"
+          sub="约 95% 代码与框架无关，三个薄适配层覆盖 React / Vue / Svelte 生态。"
           title="小而完整的动画层"
         />
 

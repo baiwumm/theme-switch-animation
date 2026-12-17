@@ -44,7 +44,7 @@ theme-switch-animation/                  # 仓库名 = 包名
 │   │       ├── masks.ts                # 蒙版几何与规格（circle/多边形 SVG、BLINDS/SCAN/QR_GRID/RIPPLE/CLOCK_SWEEP/FAN/CURTAIN 渐变模板）
 │   │       ├── styles.ts               # 样式注入/清理，CSS 变量化声明
 │   │       ├── orchestrate.ts          # startViewTransition 编排 + 降级判断
-│   │       ├── uncontrolled.ts         # 非受控状态：localStorage 读写 + darkClassName 同步（v1.3 补，React / Vue 适配层共用）
+│   │       ├── uncontrolled.ts         # 非受控状态：localStorage 读写 + darkClassName 同步（v1.3 补，React / Vue / Svelte 适配层共用）
 │   │       └── controlled-sync.ts      # 受控模式同步协议（§5.4）
 │   ├── react/                          # useThemeAnimation（flushSync）
 │   ├── vue/                            # useThemeAnimation（nextTick / flush:'sync'）
