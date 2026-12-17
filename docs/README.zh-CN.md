@@ -29,9 +29,9 @@
 
 ## ✨ 特性
 
-- 🔀 **跨框架**：React 18+、Vue 3+、Next.js（App Router）、Nuxt 3+
+- 🔀 **跨框架**：React 18+、Vue 3+、Svelte 4+（含 SvelteKit）、Next.js（App Router）、Nuxt 3+
 - 🎨 **动画类型分族**：圆形扩散（含边缘模糊变体）、几何形状扩散、条带与格子（由 `direction` 控制四方向）、中线对开（`direction` 控开合轴）、环带前缘（由 `waveWidth` 控制波长）、角度扫开（由 `bladeCount` 控制扇叶数）；其中 11 个类型支持 `reverse` 改为反向揭开。完整清单与逐个的观感说明见下方「🎬 动画类型」表
-- 🔌 **受控模式**：不独占主题状态管理，`next-themes`、`@nuxtjs/color-mode` 用户可直接接入
+- 🔌 **受控模式**：不独占主题状态管理，`next-themes`、`@nuxtjs/color-mode` 等外部主题系统可直接接入（Svelte 版 `isDark` 支持布尔与 `Readable<boolean>` store）
 - 🔄 **非受控多实例同步**：同页多个实例的 `isDark` 以 `<html>` 暗色类名为事实源镜像，其它标签页经 storage 事件同步
 - 🛟 **自动降级**：不支持 View Transitions 或 `prefers-reduced-motion: reduce` 时自动降级为直接切换（状态永远正确）
 
@@ -41,6 +41,7 @@
 pnpm add theme-switch-animation
 # React / Next.js 从 theme-switch-animation/react 导入
 # Vue 从 theme-switch-animation/vue 导入
+# Svelte 从 theme-switch-animation/svelte 导入
 # Nuxt 3+ 走模块（自动导入，无需 import）
 ```
 
@@ -114,6 +115,27 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 
 受控模式下 options 需传**响应式来源**（`reactive()` 包装并以 `watchEffect` 同步外部状态）；传普通对象字面量会按 setup 时的快照工作。模式判定是动态的（computed）——先按非受控使用、后补上 `isDark` + `onChange` 转受控时，切换路径与返回值都会随最新模式走。
 
+### 🧡 Svelte 4+ / SvelteKit
+
+```svelte
+<script lang="ts">
+  import { ThemeAnimationType, createThemeAnimation } from 'theme-switch-animation/svelte'
+
+  const { trigger, toggleTheme, isDark } = createThemeAnimation<HTMLButtonElement>({
+    animationType: ThemeAnimationType.CIRCLE,
+    duration: 750,
+    reverse: 'auto',
+  })
+</script>
+
+<button use:trigger onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
+```
+
+- Svelte 4 写法：`on:click={toggleTheme}`；Svelte 5 写法：`onclick={toggleTheme}`。
+- `trigger` 是 `use:` action（卸载时自动清空触发元素引用）；`isDark` / `finished` 是 `Readable` store（模板里 `$isDark` / `$finished` 自动订阅）。
+- 受控模式下 `isDark` 可传布尔（适配层每次切换懒读 options：getter 对象 / 可变 options 对象 / Svelte 5 `$props()` 对象均可，普通对象字面量是快照）或 `Readable<boolean>` store（`$isDark` 自动跟随外部状态）。
+- 转场路线：`startViewTransition` 回调内 `await tick()`，截图前 Svelte DOM 已更新；SSR 下 `onMount` 为 no-op，可在 SvelteKit SSR 中安全执行。
+
 ### 💚 Nuxt 3+
 
 ```ts
@@ -162,14 +184,14 @@ export default defineNuxtConfig({
 | `darkClassName` | `string` | 暗色类名，默认 `dark`（与 next-themes / color-mode 默认一致） |
 | `isDark` + `onChange` | — | 同时提供 → 受控模式；都缺省 → 非受控（localStorage key 为 `THEME_STORAGE_KEY` 常量 `theme-switch-animation`，`observeThemeClass` 可带自定义 key）；只提供其一 → 契约不完整（开发环境 console.warn，按非受控工作） |
 
-返回值（React / Vue 形态一致，Vue 的 `isDark` / `finished` 是 Ref）：
+返回值（React / Vue / Svelte 形态对齐：Vue 的 `isDark` / `finished` 是 Ref，Svelte 的 `trigger` 是 action、`isDark` / `finished` 是 `Readable` store）：
 
 | 字段 | 说明 |
 | --- | --- |
-| `ref` / `triggerRef` | 挂到触发元素；中心扩散类动画以该元素中心为圆心 |
+| `ref` / `triggerRef` / `trigger` | 挂到触发元素；中心扩散类动画以该元素中心为圆心（Svelte 用 `use:trigger`） |
 | `toggleTheme` | 触发一次切换（内部走 `startViewTransition`） |
-| `isDark` | 当前暗色状态；非受控多实例间自动同步 |
-| `finished` | 最近一次切换动画的结束 Promise；除跳过（`AbortError`）外，错误会 reject，显式 `await` 仍需自行捕获 |
+| `isDark` | 当前暗色状态；非受控多实例间自动同步（Svelte 为 store；受控模式选项额外接受 `Readable<boolean>`） |
+| `finished` | 最近一次切换动画的结束 Promise；除跳过（`AbortError`）外，错误会 reject，显式 `await` 仍需自行捕获（Svelte 为 store，`$finished` / `get()` 取最新一轮） |
 
 ### 底层与自定义集成（`theme-switch-animation` 主入口）
 
@@ -187,6 +209,7 @@ export default defineNuxtConfig({
 - **受控超时**：外部系统 300ms 内未把 DOM 同步到位时跳过动画直切，不播放"旧→旧"的空转动画；超时结算前会复查一次目标状态。
 - **iframe / 多文档**：转场样式清理按 document 记账，互不干扰。
 - **Vue 转场路线**：`startViewTransition` 回调内 `await nextTick()`，截图前 DOM 已更新。
+- **Svelte 转场路线**：`startViewTransition` 回调内 `await tick()`，截图前 DOM 已更新；受控模式 `isDark` 支持布尔（懒读 options）与 `Readable<boolean>` store。
 
 ## 📄 License
 

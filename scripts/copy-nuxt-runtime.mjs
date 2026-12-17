@@ -33,9 +33,20 @@ for (const file of ['vue.mjs', 'vue.d.ts', 'nuxt.mjs']) {
 
 // vue.d.ts 通过共享 chunk 引用 core 类型；其声明需要内联进自包含产物。
 // 共享块名与数量不固定（rollup 按归属模块命名，曾为单个 types-<hash>，现按值导出归属
-// 拆成 orchestrate-<hash> / uncontrolled-<hash> 等），按"除四个入口 facade 外的 .d.ts"
+// 拆成 orchestrate-<hash> / uncontrolled-<hash> 等），按"除各入口 facade 外的 .d.ts"
 // 识别，排序后全部内联（vue.d.ts 里被引用的顺序无关紧要，声明提升语义下先后不冲突）。
-const entryChunks = new Set(['index.d.ts', 'react.d.ts', 'vue.d.ts', 'nuxt.d.ts'])
+// 入口集合从 package.json exports 推导：v1.28 新增 ./svelte 时手写清单漏列 svelte.d.ts，
+// Svelte 声明（连同被剥掉 import 的 Action / Readable 类型）被误当共享块内联进 Nuxt runtime
+// 声明；改为推导后新增入口不会再漏。
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const entryChunks = new Set(['index.d.ts'])
+for (const key of Object.keys(pkg.exports)) {
+  if (key.startsWith('./') && key !== './package.json') entryChunks.add(`${key.slice(2)}.d.ts`)
+}
+if (!entryChunks.has('vue.d.ts') || !entryChunks.has('nuxt.d.ts')) {
+  console.error('[copy-nuxt-runtime] package.json exports 缺少 vue / nuxt 入口')
+  process.exit(1)
+}
 const sharedTypeChunks = readdirSync(dist)
   .filter((f) => f.endsWith('.d.ts') && !entryChunks.has(f))
   .sort()

@@ -1,0 +1,119 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+
+  import { ThemeAnimationDirection, ThemeAnimationType, observeThemeClass } from 'theme-switch-animation/svelte'
+  import type { ThemeAnimationCellShape } from 'theme-switch-animation/svelte'
+
+  import ThemeButton from './ThemeButton.svelte'
+
+  const ANIMATION_TYPES: Array<{
+    type: ThemeAnimationType
+    label: string
+    hint: string
+    /** 消费 direction 的类型：卡片下方渲染独立的方向选择按钮 */
+    initialDirection?: ThemeAnimationDirection
+    /** 仅 BLINDS：卡片下方渲染叶宽选择按钮 */
+    initialSlatWidth?: number
+    /** 仅 QR_GRID：卡片下方渲染格距与格子形状选择按钮 */
+    initialCellSize?: number
+    initialCellShape?: ThemeAnimationCellShape
+    /** 仅 RIPPLE：卡片下方渲染波长选择按钮 */
+    initialWaveWidth?: number
+    /** 仅 FAN：卡片下方渲染扇叶数选择按钮 */
+    initialBladeCount?: number
+    /** 仅 reverse 已接通的 11 个类型：卡片下方渲染反向三档按钮 */
+    initialReverse?: boolean | 'auto'
+  }> = [
+    { type: ThemeAnimationType.CIRCLE, label: 'CIRCLE', hint: '圆形扩散 · 圆心 = 点击位置', initialReverse: false },
+    { type: ThemeAnimationType.CIRCLE_BLUR, label: 'CIRCLE_BLUR', hint: '圆形模糊扩散 · 边缘高斯模糊，reverse 收拢', initialReverse: false },
+    { type: ThemeAnimationType.SQUARE, label: 'SQUARE', hint: '正方形扩散 · reverse 方洞收拢', initialReverse: false },
+    { type: ThemeAnimationType.DIAMOND, label: 'DIAMOND', hint: '菱形扩散 · reverse 菱形洞收拢', initialReverse: false },
+    { type: ThemeAnimationType.RECTANGLE, label: 'RECTANGLE', hint: '矩形扩散 · 贴合视口比例，reverse 矩形洞收拢', initialReverse: false },
+    { type: ThemeAnimationType.HEXAGON, label: 'HEXAGON', hint: '六边形扩散 · 尖顶朝上，reverse 六边形洞收拢', initialReverse: false },
+    { type: ThemeAnimationType.TRIANGLE, label: 'TRIANGLE', hint: '三角形扩散 · 顶点朝上，reverse 三角形洞收拢', initialReverse: false },
+    { type: ThemeAnimationType.STAR, label: 'STAR', hint: '五角星扩散 · 顶点朝上' },
+    { type: ThemeAnimationType.BLINDS, label: 'BLINDS', hint: '百叶窗 · 叶片逐条揭开，direction 控方向', initialDirection: ThemeAnimationDirection.LTR, initialSlatWidth: 72 },
+    { type: ThemeAnimationType.SCAN, label: 'SCAN', hint: '扫描 · 硬边扫开 + 前缘光束，direction 控方向', initialDirection: ThemeAnimationDirection.TTB },
+    { type: ThemeAnimationType.QR_GRID, label: 'QR_GRID', hint: '方块格子 · direction 控方位，cellSize 控格距，dot 为圆点格（direction 静默）', initialDirection: ThemeAnimationDirection.LTR, initialCellSize: 64, initialCellShape: 'square' },
+    { type: ThemeAnimationType.RIPPLE, label: 'RIPPLE', hint: '水滴涟漪 · 环带前缘向外推，waveWidth 控波长，reverse 向内收', initialWaveWidth: 18, initialReverse: false },
+    { type: ThemeAnimationType.CLOCK_SWEEP, label: 'CLOCK_SWEEP', hint: '时钟扇形 · 自 12 点顺时针扫开，reverse 改逆时针', initialReverse: false },
+    { type: ThemeAnimationType.FAN, label: 'FAN', hint: '扇叶旋开 · bladeCount 控扇叶数，reverse 改为合拢', initialBladeCount: 8, initialReverse: false },
+    { type: ThemeAnimationType.CURTAIN, label: 'CURTAIN', hint: '双开门 · direction 控开合轴（ltr/rtl 水平、ttb/btt 垂直），reverse 向中线合拢', initialDirection: ThemeAnimationDirection.LTR, initialReverse: false },
+  ]
+
+  /** duration / easing 全局预设：选中后所有按钮的下一次切换立即生效 */
+  const DURATION_PRESETS = [
+    { value: 500, label: '500ms · 快' },
+    { value: 750, label: '750ms · 标准' },
+    { value: 1000, label: '1000ms · 慢' },
+  ]
+  const EASING_PRESETS = [
+    { value: 'ease-in-out', label: 'ease-in-out' },
+    { value: 'cubic-bezier(0.4, 0, 0.2, 1)', label: 'cubic-bezier' },
+    { value: 'linear', label: 'linear · 匀速' },
+  ]
+  let duration = $state(750)
+  let easing = $state('ease-in-out')
+
+  /** 全局指示器：复用库导出的 observeThemeClass——html class 事实源观察器（非受控多实例同步同款机制） */
+  let htmlIsDark = $state(false)
+  onMount(() =>
+    observeThemeClass(document, 'dark', (dark) => {
+      htmlIsDark = dark
+    }),
+  )
+</script>
+
+<main>
+  <h1>theme-switch-animation · Svelte playground</h1>
+  <p class="status">
+    当前主题（MutationObserver 读取 <code>&lt;html&gt;</code> class）：<b>{htmlIsDark ? '🌙 暗色' : '☀️ 亮色'}</b>
+  </p>
+  <p>
+    15 个按钮各自是一个独立的 <code>createThemeAnimation</code> 实例——非受控模式下所有实例的
+    <code>isDark</code>（Readable store，模板里 <code>$isDark</code>）以 <code>&lt;html&gt;</code> class
+    为事实源自动镜像（库内 <code>observeThemeClass</code>），其它标签页的切换经 storage 事件同步。
+    中心扩散与角度扫开类动画（含 RIPPLE / CLOCK_SWEEP / FAN）的起收点都是按钮中心：在不同位置点击可验证跟随效果；
+    BLINDS / SCAN / QR_GRID / CURTAIN 不读触发元素几何。卡片下方各有独立的 direction 选择（QR_GRID 圆点格除外——
+    单层无推进轴，direction 静默；CURTAIN 的 direction 是开合轴，只有水平 / 垂直两种形态），RIPPLE 另有 waveWidth 档位、
+    FAN 另有 bladeCount 档位、QR_GRID 另有格子形状与格距档位，11 个类型各有 reverse 三档，都只影响本卡片。
+  </p>
+  <div class="presets" role="group" aria-label="duration 预设">
+    <span>duration</span>
+    {#each DURATION_PRESETS as p (p.value)}
+      <button class="chip" class:active={duration === p.value} onclick={() => (duration = p.value)}>
+        {p.label}
+      </button>
+    {/each}
+  </div>
+  <div class="presets" role="group" aria-label="easing 预设">
+    <span>easing</span>
+    {#each EASING_PRESETS as p (p.value)}
+      <button class="chip" class:active={easing === p.value} onclick={() => (easing = p.value)}>
+        {p.label}
+      </button>
+    {/each}
+  </div>
+  <div class="grid">
+    {#each ANIMATION_TYPES as t (t.type)}
+      <ThemeButton
+        animationType={t.type}
+        label={t.label}
+        hint={t.hint}
+        initialDirection={t.initialDirection}
+        initialSlatWidth={t.initialSlatWidth}
+        initialCellSize={t.initialCellSize}
+        initialCellShape={t.initialCellShape}
+        initialWaveWidth={t.initialWaveWidth}
+        initialBladeCount={t.initialBladeCount}
+        initialReverse={t.initialReverse}
+        {duration}
+        {easing}
+      />
+    {/each}
+  </div>
+  <p class="note">
+    View Transitions API 支持范围：Chrome / Edge 111+、Safari 18+、Firefox 144+；不支持的浏览器或系统开启
+    “减少动态效果”时自动降级为直接切换（状态仍然正确）。
+  </p>
+</main>

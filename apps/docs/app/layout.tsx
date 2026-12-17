@@ -17,6 +17,8 @@ export const metadata: Metadata = {
     'animation',
     'react',
     'vue',
+    'svelte',
+    'sveltekit',
     'nextjs',
     'nuxt',
   ],

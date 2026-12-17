@@ -14,7 +14,7 @@ const INSTALL_CMD = 'npm install theme-switch-animation'
 const STATS = [
   { label: '动画类型', value: 15 },
   { label: 'reverse 反向', value: 11 },
-  { label: '框架适配', value: 4 },
+  { label: '框架适配', value: 5 },
   { label: '框架无关代码', value: 95, suffix: '%' },
 ] as const
 
@@ -96,7 +96,7 @@ export function HeroSection() {
               style={{ animationDelay: '160ms' }}
               type="body-sm"
             >
-              15 种形状揭开新主题，React / Vue / Next.js / Nuxt 通用。
+              15 种形状揭开新主题，React / Vue / Svelte / Next.js / Nuxt 通用。
             </Typography>
 
             <InstallCommand />

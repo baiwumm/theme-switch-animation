@@ -19,7 +19,7 @@ body:
     attributes:
       label: 问题发生在哪
       options:
-        - 安装与接入（React / Vue / Next.js / Nuxt）
+        - 安装与接入（React / Vue / Svelte / Next.js / Nuxt）
         - 动画类型与参数（animationType / options）
         - reverse 反向揭开
         - 样式层级与 View Transitions 伪元素

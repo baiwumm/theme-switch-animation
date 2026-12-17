@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.27（审计整改全部完成并归档；见 §10 修订记录） |
+| 版本 | v1.28（Svelte 接入立项；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
-| 支持框架 | React 18+、Vue 3+、Next.js（App Router）、Nuxt 3+ |
+| 支持框架 | React 18+、Vue 3+、Next.js（App Router）、Nuxt 3+、Svelte 4+（含 SvelteKit） |
 
 ---
 
@@ -14,7 +14,7 @@
 
 做一个**主题切换动画库**：用户点击按钮切换 light / dark 主题时，新主题以指定形状"揭开"覆盖旧主题，而不是生硬跳变。定位参考 `react-theme-switch-animation`（React-only），差异点：
 
-1. **跨框架**：同时支持 React、Vue、Next.js、Nuxt.js（参考库仅 React）。
+1. **跨框架**：同时支持 React、Vue、Next.js、Nuxt.js、Svelte（参考库仅 React）。
 2. **自定义图案**：15 种动画类型（`CIRCLE` / `CIRCLE_BLUR` / `SQUARE` / `DIAMOND` / `RECTANGLE` / `HEXAGON` / `TRIANGLE` / `STAR` / `BLINDS` / `SCAN` / `QR_GRID` / `RIPPLE` / `CLOCK_SWEEP` / `FAN` / `CURTAIN`，形状观感对齐 magicui 的 animated-theme-toggler，技术路线仅用 mask；`BLINDS` / `SCAN` / `QR_GRID` 由 `direction` 选项控制四方向，v1.6；`RIPPLE` 由 `waveWidth` 控制环带波长，v1.7；`CLOCK_SWEEP` / `FAN` 为角度驱动族、`FAN` 由 `bladeCount` 控制扇叶数，v1.8；`CURTAIN` 中线对开、无参数，v1.9（v1.15 起接入 `direction`：`ttb` / `btt` 为垂直幕布）；`QR_GRID` 由 `cellSize` 控制格距、`cellShape` 切换方块 / 圆点格，v1.15）。另有跨类型选项 `reverse`（三态 `boolean | 'auto'`，反向揭开；`CIRCLE` / `FAN` / `RIPPLE` / `CLOCK_SWEEP` / `CURTAIN` 五个生效，v1.10 起；v1.13 起独立的 `CIRCLE_REVERT` 类型移除，收起形态即 `CIRCLE + reverse`，故类型数 16 → 15；v1.14 补接 `SQUARE` / `RECTANGLE` / `CIRCLE_BLUR`，v1.16 补接 `DIAMOND`，v1.23 补接 `TRIANGLE`，v1.24 补接 `HEXAGON`，接入面 5 → 11）。其余 4 个类型**不接入 `reverse`**：`BLINDS` / `SCAN` / `QR_GRID` 是 `direction` 已占那根轴（接入会留下重复组合），`STAR` 是形状族唯一不接的：动 `mask-size` / `mask-position` 那条路经实测判定做不到无副作用（重新引入已修完的像素对齐抖动）；静止盒子绕路的分界是**凸 vs 凹**（v1.23 预检修正了 v1.14 / v1.16 时「只对轴对齐与菱形成立」的口径）——凸多边形的洞 = 半平面/条带的交集、构造全部可通（`TRIANGLE` / `HEXAGON` 已落地），真凹的 `STAR` 在 add / intersect / subtract 三种合成下的构造空间已穷举（交集恒凸；过中心扇区并集 = FAN@5 撞车；subtract 近似伤中腔），维持不接，理由见 §7 与 `docs/animation-roadmap.md` §4。
 3. **受控模式**：不独占主题状态管理，`next-themes`、`@nuxtjs/color-mode` 用户可直接接入复用动画能力。
 
@@ -23,7 +23,7 @@
 > 技术风险低，结论已随 0.1.0 发布实证。原始逐条调研记录见 git 历史（本文档早期版本），要点存档：
 
 - **核心机制**：View Transitions API（`document.startViewTransition`）+ 对 `::view-transition-new(root)` 做 **mask 动画**，约 95% 代码与框架无关。
-- **框架差异仅两处**：React 转场回调内 `flushSync` 强制同步渲染；Vue 回调写 `async () => { ...; await nextTick() }`。
+- **框架差异仅三处**：React 转场回调内 `flushSync` 强制同步渲染；Vue 回调写 `async () => { ...; await nextTick() }`；Svelte 回调写 `async () => { ...; await tick() }`（v1.28）。
 - **兼容**：View Transitions 已 Baseline 2025（Chrome/Edge 111+、Safari 18+、Firefox 144+），不支持或 `prefers-reduced-motion: reduce` 时降级直切。
 - **WebKit 硬约束**：忽略转场伪元素上的 clip-path 与 WAAPI，只能用 mask 动画；`linear()` 缓动需双 `animation:` 声明降级；主题 class 必须在转场回调内同步生效，否则截图捕获旧主题。
 
@@ -44,18 +44,19 @@ theme-switch-animation/                  # 仓库名 = 包名
 │   │       ├── masks.ts                # 蒙版几何与规格（circle/多边形 SVG、BLINDS/SCAN/QR_GRID/RIPPLE/CLOCK_SWEEP/FAN/CURTAIN 渐变模板）
 │   │       ├── styles.ts               # 样式注入/清理，CSS 变量化声明
 │   │       ├── orchestrate.ts          # startViewTransition 编排 + 降级判断
-│   │       ├── uncontrolled.ts         # 非受控状态：localStorage 读写 + darkClassName 同步（v1.3 补，React / Vue 适配层共用）
+│   │       ├── uncontrolled.ts         # 非受控状态：localStorage 读写 + darkClassName 同步（v1.3 补，React / Vue / Svelte 适配层共用）
 │   │       └── controlled-sync.ts      # 受控模式同步协议（§5.4）
 │   ├── react/                          # useThemeAnimation（flushSync）
 │   ├── vue/                            # useThemeAnimation（nextTick / flush:'sync'）
+│   ├── svelte/                         # createThemeAnimation（store + action，await tick；v1.28）
 │   └── nuxt/                           # Nuxt Module（§6.3）
 │       └── src/
 │           ├── index.ts                # defineNuxtModule + addImportsDir
 │           └── runtime/composables/
 │               └── index.ts            # 从 core/vue 重新导出，供自动导入扫描
-├── playgrounds/                        # react / vue / next（next-themes）/ nuxt（color-mode）
+├── playgrounds/                        # react / vue / svelte / next（next-themes）/ nuxt（color-mode）
 ├── apps/docs/                          # 文档站（Next.js，每种动画 live demo，push main 由腾讯云 EdgeOne 自动构建发布）
-├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计）
+├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计 / svelte 评估）
 ├── package.json                        # 根包 = 发布包 theme-switch-animation
 └── tsup.config.ts / vitest / changesets / CI
 ```
@@ -70,22 +71,25 @@ theme-switch-animation/                  # 仓库名 = 包名
     "pnpm": ">=9"
   },
   "exports": {
-    ".":       { "types": "./dist/index.d.ts",  "import": "./dist/index.mjs" },
-    "./react": { "types": "./dist/react.d.ts",  "import": "./dist/react.mjs" },
-    "./vue":   { "types": "./dist/vue.d.ts",    "import": "./dist/vue.mjs" },
-    "./nuxt":  { "types": "./dist/nuxt.d.ts",   "import": "./dist/nuxt.mjs" }
+    ".":        { "types": "./dist/index.d.ts",  "import": "./dist/index.mjs" },
+    "./react":  { "types": "./dist/react.d.ts",  "import": "./dist/react.mjs" },
+    "./vue":    { "types": "./dist/vue.d.ts",    "import": "./dist/vue.mjs" },
+    "./nuxt":   { "types": "./dist/nuxt.d.ts",   "import": "./dist/nuxt.mjs" },
+    "./svelte": { "types": "./dist/svelte.d.ts", "import": "./dist/svelte.mjs" }
   },
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
     "vue": ">=3",
-    "@nuxt/kit": ">=3"
+    "@nuxt/kit": ">=3",
+    "svelte": ">=4"
   },
   "peerDependenciesMeta": {
     "react":     { "optional": true },
     "react-dom": { "optional": true },
     "vue":       { "optional": true },
-    "@nuxt/kit": { "optional": true }
+    "@nuxt/kit": { "optional": true },
+    "svelte":    { "optional": true }
   },
   "files": ["dist"],
   "sideEffects": false
@@ -96,6 +100,7 @@ theme-switch-animation/                  # 仓库名 = 包名
 
 - **Next.js 不单独出子包**：复用 `theme-switch-animation/react`，组件顶部加 `'use client'`。
 - **Nuxt 需要独立 `/nuxt` 子路径**：模块入口 `dist/nuxt.mjs`，旁边保留 `dist/nuxt-runtime/composables/` 目录（`addImportsDir` 指向目录，不是单文件）。
+- **Svelte 不需要额外的 SvelteKit 子路径**（v1.28）：直接 `import … from 'theme-switch-animation/svelte'`，SvelteKit 复用同一入口（无自动导入模块体系）；发布产物走现有 tsup 管线，纯 store 库按 Svelte 官方打包口径用 `default` export 条件即可，不需要 `svelte` 条件、不发布 runes 源码。
 - `ThemeAnimationType` 用 `const` 对象 + `as const`，不用 TS `enum`（Nuxt 自动导入扫描命名导出，`const` 对象对打包和 `isolatedModules` 更稳）。
 - 技术栈：pnpm workspace + tsup（构建）+ vitest（单测）+ Playwright（e2e）+ changesets（版本发布）。
 - `engines` 字段（v1.2 新增，v1.3 澄清）：面向**发布产物的消费环境**——`engines.node >= 18`、`engines.pnpm >= 9`（构建产物为 es2020 ESM，Node 18 消费者可正常使用）。**参与本仓库开发**（跑测试与构建）需要 Node >= 22.13，这是 pnpm 11 / vitest 5 / jsdom 31 工具链的最低要求，在 `AGENTS.md` 注明，不写进 `engines`。
@@ -118,7 +123,7 @@ theme-switch-animation/                  # 仓库名 = 包名
 | `waveWidth` | `number` | `18` | 涟漪波长 px（相邻两圈波峰间距），合法区间 `[8, 60]`（仅 `RIPPLE` 生效；越界静默回落默认，v1.7 新增） |
 | `bladeCount` | `number` | `8` | 扇叶数，合法区间 `[4, 16]` 的**整数**（仅 `FAN` 生效；非整数或越界静默回落默认，v1.8 新增） |
 | `reverse` | `boolean \| 'auto'` | `false` | 反向揭开：`true` 恒反向、`'auto'` 切暗正向 / 切亮收起。与 `direction` 正交（后者定推进轴、前者定从内还是从外揭开）。`CIRCLE` / `FAN` / `RIPPLE` / `CLOCK_SWEEP` / `CURTAIN` / `SQUARE` / `RECTANGLE` / `CIRCLE_BLUR` / `DIAMOND` / `TRIANGLE` / `HEXAGON` 生效（v1.10–v1.12 前五个、v1.14 补接后三个、v1.16 补接 DIAMOND、v1.23 补接 TRIANGLE、v1.24 补接 HEXAGON），其余静默忽略（`STAR` 真凹、平面合成构造表达不了凹轮廓，`BLINDS` / `SCAN` / `QR_GRID` 由 `direction` 占那根轴，见 §7）；非法值静默回落 `false`（v1.10 新增） |
-| `isDark` | `boolean` | 可选 | 受控模式：外部暗色状态 |
+| `isDark` | `boolean`（Svelte 版另接受 `Readable<boolean>`） | 可选 | 受控模式：外部暗色状态（v1.28：Svelte 版额外接受 `Readable<boolean>` store，`$isDark` 自动跟随外部状态） |
 | `onChange` | `(next: boolean) => void` | 可选 | 受控模式：状态变更回调 |
 
 前四项两种模式共用；`blurAmount` / `direction` / `slatWidth` / `cellSize` / `cellShape` / `waveWidth` / `bladeCount` / `reverse` 亦为普通动画参数（非法值回落默认）；后两项仅受控模式出现。
@@ -133,7 +138,7 @@ theme-switch-animation/                  # 仓库名 = 包名
 
 - **非受控（默认）**：库内部管理状态——读写 `localStorage`（key 为 `'theme-switch-animation'`），并在转场回调内同步 toggle `documentElement` 上的 `darkClassName`。开箱即用。
 - **受控**：库**不碰 localStorage、不自己改 class**，只做两件事：注入动画样式；在 `startViewTransition` 回调里调用 `onChange(next)` 并等 DOM 真实变化后让浏览器截图。
-- **返回值**：React 版 `{ ref, toggleTheme, isDark, finished }`；Vue 版 `{ triggerRef, toggleTheme, isDark, finished }`（`triggerRef` 避免与 Vue 的 `ref` 解构冲突；Vue 的 `isDark` / `finished` 是 Ref）。`finished` 是最近一次切换动画的结束 Promise，库内已消化 rejection，快速连点不产生 `unhandledrejection`。
+- **返回值**：React 版 `{ ref, toggleTheme, isDark, finished }`；Vue 版 `{ triggerRef, toggleTheme, isDark, finished }`（`triggerRef` 避免与 Vue 的 `ref` 解构冲突；Vue 的 `isDark` / `finished` 是 Ref）；Svelte 版 `{ trigger, toggleTheme, isDark, finished }`（v1.28：`trigger` 为 action 挂 `use:trigger`；`isDark` / `finished` 为 `Readable` store，模板里 `$isDark` / `$finished`）。`finished` 是最近一次切换动画的结束 Promise，库内已消化 rejection，快速连点不产生 `unhandledrejection`。
 
 ### 5.4 受控模式同步协议（v1.1 修订 #1）
 
@@ -249,6 +254,26 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 构建产物 `dist/nuxt-runtime/composables/index.js` 需保留同样的命名导出。
 
+### 6.4 Svelte 4+ / SvelteKit（v1.28）
+
+```svelte
+<script lang="ts">
+  import { createThemeAnimation, ThemeAnimationType } from 'theme-switch-animation/svelte'
+
+  const { trigger, toggleTheme, isDark } = createThemeAnimation({
+    animationType: ThemeAnimationType.CIRCLE,
+    duration: 750,
+    reverse: 'auto',
+  })
+</script>
+
+<button use:trigger onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
+```
+
+- Svelte 4 写法：`on:click={toggleTheme}`；Svelte 5 写法：`onclick={toggleTheme}`。
+- 受控模式（接入写 `<html>` 暗色 class 的 Svelte 主题库，如 mode-watcher）：同时提供 `isDark` + `onChange`；`isDark` 传布尔时按懒读 options 取最新值（getter 对象 / 可变 options 对象 / Svelte 5 `$props()` 对象均可，普通对象字面量是快照），也可直接传 `Readable<boolean>` store（`$isDark` 自动跟随外部状态）。
+- 转场路线：`startViewTransition` 回调内 `await tick()`，浏览器等 Svelte DOM 更新后截图；SSR 下 `onMount` 为 no-op，渲染期不触碰浏览器 API。
+
 ## 7. 实现要点
 
 - **CIRCLE**：`getBoundingClientRect` 取触发元素中心，`Math.hypot` 算到视口四角最大距离定蒙版终值；SVG data-URI 圆形蒙版从 `mask-size: 0` 长到 `2.1 × maxRadius`（留余量防角落锯齿）。
@@ -282,7 +307,7 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
   `animation: <name> var(--theme-switch-duration, 750ms) var(--theme-switch-easing, ease-in-out) both;`
   两个变量定义在同一份样式表的 `:root` 规则里。用户传任意合法 timing-function（`cubic-bezier(...)`、`linear(...)`、`steps(...)`）直接生效，零字符串拼接。说明：点击坐标和蒙版终尺寸是逐次计算的运行时值，仍需插值进 keyframes——变量化只覆盖 duration / easing 两项。
 - **样式生命周期**：固定 styleId，注入前先移除旧节点（防快速连点叠加样式），转场结束后 `setTimeout(duration)` 清理。
-- **SSR 安全**：core 全部入口有 `typeof window/document` 守卫；React 侧要求 `'use client'`，Vue composable 天然客户端安全。
+- **SSR 安全**：core 全部入口有 `typeof window/document` 守卫；React 侧要求 `'use client'`，Vue composable 天然客户端安全；Svelte 适配仅在 `onMount` 内触碰浏览器 API（服务端 no-op），SvelteKit SSR 安全。
 - **非受控持久化**：`localStorage` key 为 `'theme-switch-animation'`（v1.2 修订 #1）。
 
 ## 8. 里程碑（v1.1 修订 #4：Phase 2 拆分）
@@ -309,9 +334,23 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 8. **Playwright e2e 矩阵**（v1.1 修订 #5）：**只跑 Chromium 和 WebKit**。理由：Playwright 的 WebKit 引擎与 Safari 存在差异；Firefox 的 View Transitions 自 144 才支持，Playwright 自带的 Firefox 版本可能未默认启用。Firefox 用**真机手动测试**，暂时跳过，并在文档（README + 文档站）注明。（**口径已演进，本条按当时规划保留原文**：Firefox 144+ 支持 View Transitions 后，现行验收走录像取证矩阵——`AGENTS.md`「引擎矩阵」，v1.14–v1.16 各轮均记录「Firefox 录像全绿」。）
 9. **Nuxt 自动导入完整性**（v1.1 修订 #2 新增）：全新 Nuxt 项目仅加 `modules: ['theme-switch-animation/nuxt']`，`useThemeAnimation`、`ThemeAnimationType` 及所有类型**无需 import 即可使用且有完整类型提示**（`nuxt prepare` 通过、TS 无报错）。
 10. **单测**：mask 几何（四角最大距离、终尺寸）与 v1.6 的属性驱动规格（BLINDS / SCAN / QR_GRID 的起止值、渐变角、平铺尺寸、`@supports` 双层与降级基线）、v1.7 的 RIPPLE 环带（stop 序列与衰减 alpha、波长缩放、末帧实心段覆盖最远角、波源取自触发点）、v1.8 的角度族（conic 串与软尾、`to = 360 + 尾宽` 与视口无关、扇叶周期随 bladeCount 缩放及非整除精度、注册属性分名、守卫互斥）、v1.9 的 CURTAIN（三段对称渐变串、`to = 视口宽 + 2×软边`、四个 direction 取值结果一致、分发命中与守卫互斥）、v1.10 的 reverse（三态校验与非法值回落、`CIRCLE + true` 的洞式 CSS 结构基线（注册属性声明、渐变两侧 stop、静止蒙版盒子、末帧半径收零、无 `z-index`）、`'auto'` 两态分别等于 `false` / `true`、`FAN` / `RIPPLE` / `CLOCK_SWEEP` 反向取补串与端点（RIPPLE 起点去掉 2.1 余量、终点过冲整个前缘）、`CURTAIN` 反向的两层 add 结构与两端软边、补集与正向的 stop 位置一格不差、分发 reverse 位对已接入类型都生效、未接入类型传 `true` 输出不变）、v1.14 的三类型反向（`SQUARE` / `RECTANGLE` 四板 add 串结构与四条 extent、首帧全隐不等式对中心与四角穷举、末帧四板相接覆盖全屏、RECTANGLE 归一因子向上舍入与软边归一、`CIRCLE_BLUR` 径向洞宽羽化串与两端值（起点 = maxRadius + 羽化、终点过冲一整段羽化宽）、羽化随 blurAmount 缩放、未接入的形状族 4 个传 `true` 输出不变）、v1.15 的参数化（`CURTAIN` 的 direction 两轴映射与 reverse 随轴、`QR_GRID` cellSize 缩放平铺周期与软边、圆点格串结构与 `to = ceil(格距 × √2 / 2)` 覆盖数学、`from = -软边` 首帧全隐、direction 静默的结构保证、cellSize / cellShape 非法值回落）、v1.16 的 DIAMOND 反向（对角透明芯条带 add 串结构与两条 S 常量、`from = 1.05 × v0` 端值（v0 = 四角 (|dx|+|dy|)/√2 最大值，不照抄正向 √2×1.05 外接圆余量）、首帧全隐不等式对中心与四角穷举、末帧零残留的结构保证、免 `@supports` / 无 mask-composite、未接入的形状族 3 个传 `true` 输出不变）全覆盖；TS strict 通过。
-11. **发布清单**：`npm pack` 内容 = dist（含 nuxt-runtime 目录）+ LICENSE + README；四个子路径（`.` / `./react` / `./vue` / `./nuxt`）exports 均可解析。
+11. **发布清单**：`npm pack` 内容 = dist（含 nuxt-runtime 目录）+ LICENSE + README；五个子路径（`.` / `./react` / `./vue` / `./nuxt` / `./svelte`）exports 均可解析。
+12. **Svelte 适配（v1.28）**：
+    - **连点实测**（对齐 §9-1 口径）：Svelte playground 中 3 秒内连续快击 10 次（含 CPU 4x 档位），无状态不同步、无 skipped-transition 未捕获报错，最终 `<html>` class / 按钮文案 / localStorage 三者一致；失败则按 §9-1 同款兜底（仅 Svelte 5 时改用 `flushSync()`）后复测。
+    - **SSR**：SvelteKit SSR（或 `svelte/server` render）下无 hydration 报错、服务端无 `localStorage` / `document` 访问。
+    - **单测**：平移 Vue 版 15 个用例（初始恢复 / 降级 / 转场时序 / 15 类型 keyframes / 连点 / 可配置 / 多实例 / 受控 / 契约不完整告警 / `finished`）+ SSR 测试；TS strict 通过。
+    - **受控模式**：`isDark` 同时支持布尔（懒读 options）与 `Readable<boolean>` store；`onChange` 与 DOM 同步协议复用 core 的 `waitForThemeSync`。
 
 ## 10. 修订记录
+
+### v1.28（2026-12-17）
+
+Svelte 框架接入立项（分支 `feat/svelte-adapter` 实施；评估报告见 `docs/svelte-integration-evaluation.md`——评估期临时文档，验收通过并发版后删除，结论归档于此）。
+
+1. **决策（需求方 2026-12-17 拍板）**：新增 `theme-switch-animation/svelte` 子路径，支持 Svelte 4+（含 SvelteKit）。**D1 路线 = A**：store + action 纯 ESM 适配层，不发布 runes 源码——现有 tsup 发布管线不变（esbuild 不识别 runes，`.svelte.js` 只能原样发布由消费方编译器处理，会限定 Svelte 5+ 且破坏 dts 内联 / verify-package 模型）；Svelte 官方打包口径明确「纯 store 库用 `default` export 条件即可，不需要 `svelte` 条件」。**D2 peer 范围 = `svelte >=4`**：文档以 Svelte 5 语法为主、注明 Svelte 4 用 `on:click`；转场等待用 `await tick()`（Svelte 4 无 `flushSync`，Svelte 5 正常模式 `tick()` 末尾即 `flushSync()`；服务端 `tick` / `onMount` 均为 no-op）。**D3 受控 `isDark`**：布尔按懒读 options（getter 对象 / 可变对象 / Svelte 5 `$props()` 对象），额外接受 `Readable<boolean>` store（`$isDark` 自动跟随外部状态）。**D4**：配 `playgrounds/svelte` + `scripts/cdp-svelte-rapid.mjs` 连点验收。
+2. **API 与实现**：`createThemeAnimation(options)` 返回 `{ trigger, toggleTheme, isDark, finished }`——`trigger` 为 action（`use:trigger`，卸载时清空引用）；`isDark` / `finished` 为 `Readable` store；`onMount` 返回清理函数（不引 `onDestroy`）；非受控语义、受控同步协议（`waitForThemeSync`）、降级、多实例 / 跨标签页同步全部复用 core，**core 零改动**。
+3. **里程碑**：M1 适配层 + 单测（`packages/svelte`、`tsup.config.ts`、`vitest.config.ts`、根 devDeps）→ M2 发布面（根 `package.json` `./svelte` exports + optional peer + changeset minor）→ M3 playground + CDP 连点脚本 + CI typecheck 行 → M4 文档 / 门面 + 发版（minor → 0.8.0）。§8 按 2026-09-24 注保持规划原貌，不再更新。
+4. **验收**：见 §9-12；门禁四件套 + `verify:package` + docs typecheck / lint + 五 playground typecheck + 实机连点验收。
 
 ### v1.27（2026-12-05）
 

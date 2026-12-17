@@ -5,7 +5,7 @@
  * d.ts 块都会让数字漂移（历史上就因 rollup 新拆 uncontrolled-<hash> 块打破过"恰好 N 个"
  * 的不变量），而这两条判据表达的是真正的意图：源码与工程配置不许进包。
  *
- * 必备项从 package.json 的 exports 表推导（四子路径的 types + import），不写死路径，
+ * 必备项从 package.json 的 exports 表推导（各子路径的 types + import），不写死路径，
  * 避免 exports 调整后本脚本静默失效。
  */
 import { execSync } from 'node:child_process'
@@ -71,11 +71,13 @@ const assertions = [
   ['不得出现 export type 转发行', !/^export\s+type\s*\{/m.test(runtimeTypes)],
   ['不得泄漏单/双字母导出名', declarationNames.every((name) => name.length > 1)],
   ['值声明必须是 index.mjs 的真实导出', [...declaredValueNames].every((name) => runtimeExportNames.has(name))],
+  // 防入口声明被当共享块内联（v1.28 加 ./svelte 时曾漏列 svelte.d.ts，Svelte 适配声明混进 Nuxt runtime 声明）
+  ['声明不含 svelte 入口泄漏', !/svelte/i.test(runtimeTypes)],
 ]
 for (const [label, passed] of assertions) {
   if (!passed) console.error(`FAIL Nuxt runtime 声明：${label}`)
 }
 if (assertions.some(([, passed]) => !passed)) process.exit(1)
 
-console.log('\nOK 发布清单符合 §9-11（exports 四子路径 + nuxt-runtime + 根文件，无越界项）')
+console.log('\nOK 发布清单符合 §9-11（exports 五子路径 + nuxt-runtime + 根文件，无越界项）')
 console.log('OK Nuxt runtime 声明：无 type 转发、无短别名泄漏、值声明与运行时导出一致')

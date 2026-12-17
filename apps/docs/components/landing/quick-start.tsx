@@ -10,6 +10,7 @@ import {
   NextIcon,
   NuxtIcon,
   ReactIcon,
+  SvelteIcon,
   VueIcon,
 } from '@/components/ui/framework-icons'
 
@@ -100,6 +101,29 @@ const setTrigger = (el: unknown) => {
 </template>`,
   },
   {
+    id: 'svelte',
+    lang: 'svelte' as const,
+    label: 'Svelte',
+    Icon: SvelteIcon,
+    iconClass: '',
+    install: INSTALL_CMD,
+    code: `<script lang="ts">
+import { createThemeAnimation, ThemeAnimationType } from 'theme-switch-animation/svelte'
+
+// 非受控模式；转场回调内 await tick()，浏览器等 Svelte DOM 更新后截图
+// isDark / finished 是 Readable store，模板里 $isDark 自动订阅
+const { trigger, toggleTheme, isDark } = createThemeAnimation<HTMLButtonElement>({
+  animationType: ThemeAnimationType.CIRCLE,
+  duration: 750,
+})
+</script>
+
+<!-- Svelte 4 用 on:click={toggleTheme} -->
+<button use:trigger onclick={toggleTheme}>
+  {$isDark ? '🌙' : '☀️'}
+</button>`,
+  },
+  {
     id: 'nuxt',
     lang: 'vue' as const,
     label: 'Nuxt',
@@ -173,7 +197,7 @@ export function QuickStartSection() {
       <div className="mx-auto w-full max-w-6xl px-6 py-20 sm:py-24">
         <SectionHeader
           eyebrow="03 / 快速开始"
-          sub="四个入口，同一套 API。"
+          sub="五个入口，同一套 API。"
           title="三行代码接入"
         />
 
