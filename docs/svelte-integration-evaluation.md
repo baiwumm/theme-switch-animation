@@ -1,9 +1,11 @@
 # Svelte 接入评估与立项建议
 
-> 评估日期：2026-12-17 · 状态：**评估完成，待需求方拍板**（未立项、未改动任何代码）。
+> 评估日期：2026-12-17 · 状态：**已立项**（2026-12-17 需求方拍板，分支 `feat/svelte-adapter` 实施）。
+> 决策：D1 = A（store + action 纯 ESM）；D2 = `svelte >=4`；D3 = 懒读 options + 兼容 `Readable<boolean>`；
+> D4 = 配 playground + CDP 连点脚本。
 > 依据：只读调研仓库现状 + Svelte 5 官方文档与包源码（版本与链接见 §8）。
 > 立项后本文档转为活文档，随决策结论与实现偏差更新；需求规格与决策日志按仓库约定落入
-> `requirements.md`（§4 / §5 / §6 / §8 / §9 / §10）。
+> `requirements.md`（§4 / §5 / §6 / §9 / §10；§8 按 2026-09-24 注保持规划原貌，不再更新）。
 > **生命周期（2026-12-17 需求方定）**：本文档是评估期临时文档——Svelte 接入**验收通过并发版后删除本文档**，
 > 评估结论、决策与验收结果迁入 `requirements.md` §10（全仓唯一决策日志），并同步 `AGENTS.md` 的 docs 清单
 > （五 → 四）。
@@ -126,7 +128,7 @@
 | 构建 / 发布 | `tsup.config.ts` entry + external；根 `package.json` exports / peer / peerMeta / keywords / description / devDeps；`verify-package.mjs` 文案；锁文件更新 | 0.5 天 |
 | 单测 | `packages/svelte/src/useThemeAnimation.test.ts`（平移 Vue 版 15 个用例）+ `ssr.test.ts`；根 devDeps 加 `svelte` / `@sveltejs/vite-plugin-svelte` / `@testing-library/svelte`；`vitest.config.ts` 加 Svelte 插件（或独立 vitest project 隔离） | 0.5–1 天 |
 | Playground + 实机 | `playgrounds/svelte`（Vite + Svelte 5，规模同 `playgrounds/vue` 约 500 行）；`svelte-check` typecheck；CI「Typecheck docs & playgrounds」加一行；可选 `scripts/cdp-svelte-rapid.mjs`（仿 `cdp-vue-rapid.mjs`：3 秒 10 连击 + CPU 4x）并接入 `test:acceptance` | 0.5–1 天 |
-| 文档 / 门面 | `README.md`、`docs/README.zh-CN.md`、`apps/docs`（quick-start 第 4 个 tab + `framework-icons.tsx` + hero / features / faq + `constants/site.ts`）、`AGENTS.md`、`package.json` description / keywords、`requirements.md` §4 / §5 / §6 / §8 / §9 / §10 | 0.5 天 |
+| 文档 / 门面 | `README.md`、`docs/README.zh-CN.md`、`apps/docs`（quick-start 第 4 个 tab + `framework-icons.tsx` + hero / features / faq + `constants/site.ts`）、`AGENTS.md`、`package.json` description / keywords、`requirements.md` §4 / §5 / §6 / §9 / §10 | 0.5 天 |
 | **合计** | 完整达标 **2.5–4 人日**；最小可用（适配层 + 构建 + 文档）**1–1.5 人日** | |
 
 ### 风险与注意点（都不高）
@@ -149,12 +151,12 @@
 
 ## 6. 待拍板决策
 
-| # | 决策 | 选项 | 建议 |
+| # | 决策 | 选项 | 结论（2026-12-17 拍板） |
 | --- | --- | --- | --- |
 | D1 | 适配层路线（必答） | A. store + action 纯 ESM；B. 发布 runes `.svelte.ts` | **A**（§3） |
 | D2 | peer 范围（必答） | `svelte >=4`（4 / 5 通用，转场等待用 `tick`）；仅 `>=5`（可用 `flushSync`，少双语法说明） | **`>=4`**，文档以 Svelte 5 语法为主、注一句 Svelte 4 用 `on:click` |
-| D3 | 受控模式 `isDark` 响应式（实现期可定） | A. 懒读 options + 文档约定「受控模式以外部状态为准」；B. 额外接受 `boolean \| Readable<boolean>` 并 derived 返回 | 先 A，确有需求再加 B（避免 API 与 React / Vue 分叉） |
-| D4 | 是否配 playground + CDP 连点脚本（可选） | 配 / 不配 | **配**（对齐 Vue §9-1 的硬性验收；不配也至少临时脚本实测） |
+| D3 | 受控模式 `isDark` 响应式（实现期可定） | A. 懒读 options + 文档约定「受控模式以外部状态为准」；B. 额外接受 `boolean \| Readable<boolean>` 并 derived 返回 | **A + B 兼容**：布尔按懒读 options（getter / `$props()` / 可变对象），额外接受 `Readable<boolean>` store（`$isDark` 自动跟随） |
+| D4 | 是否配 playground + CDP 连点脚本（可选） | 配 / 不配 | **配**（对齐 Vue §9-1 的硬性验收） |
 
 ## 7. 立项方案
 
@@ -166,8 +168,8 @@
    - §4 包结构加 `packages/svelte/`、exports `./svelte`、peer 清单；
    - §5 增补 Svelte 返回值差异（`trigger` / `isDark` store / `finished` store）；
    - §6 增补 Svelte 接入示例（非受控 + 受控）；
-   - §8 增补里程碑；§9 增补验收条款（见 7.3）；
-   - §10 新增修订记录（v1.28：立项决策、路线选型、peer 范围）。
+   - §9 增补验收条款（见 7.3）；
+   - §10 新增修订记录（v1.28：立项决策、路线选型、peer 范围与里程碑；§8 按 2026-09-24 注保持规划原貌，不再更新）。
 3. 本文档状态改为「已立项」并记录决策结论；实现偏差继续回写本文档或 requirements §10。
 4. `docs/next-steps.md` 的待拍板条目转为执行项。
 5. 建聚合分支 + 单个 PR（仓库惯例：攒批省 `docs-release` 构建；发版 commit 同批并入，
