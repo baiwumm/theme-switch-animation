@@ -345,12 +345,13 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ### v1.28（2026-12-17）
 
-Svelte 框架接入立项（分支 `feat/svelte-adapter` 实施；评估报告见 `docs/svelte-integration-evaluation.md`——评估期临时文档，验收通过并发版后删除，结论归档于此）。
+Svelte 框架接入并随 0.8.0 发版（分支 `feat/svelte-adapter` 合并为 PR #31；评估期临时文档 `svelte-integration-evaluation.md` 已按 2026-12-17 需求方约定于发版后删除，结论 / 决策 / 验收结果归档于此）。评估结论：**可行，core 零改动**——适配层复用 core 的转场编排、受控同步协议与降级语义，成本与 Vue 适配层同级（约 170 行 vs Vue 172 行）。
 
 1. **决策（需求方 2026-12-17 拍板）**：新增 `theme-switch-animation/svelte` 子路径，支持 Svelte 4+（含 SvelteKit）。**D1 路线 = A**：store + action 纯 ESM 适配层，不发布 runes 源码——现有 tsup 发布管线不变（esbuild 不识别 runes，`.svelte.js` 只能原样发布由消费方编译器处理，会限定 Svelte 5+ 且破坏 dts 内联 / verify-package 模型）；Svelte 官方打包口径明确「纯 store 库用 `default` export 条件即可，不需要 `svelte` 条件」。**D2 peer 范围 = `svelte >=4`**：文档以 Svelte 5 语法为主、注明 Svelte 4 用 `on:click`；转场等待用 `await tick()`（Svelte 4 无 `flushSync`，Svelte 5 正常模式 `tick()` 末尾即 `flushSync()`；服务端 `tick` / `onMount` 均为 no-op）。**D3 受控 `isDark`**：布尔按懒读 options（getter 对象 / 可变对象 / Svelte 5 `$props()` 对象），额外接受 `Readable<boolean>` store（`$isDark` 自动跟随外部状态）。**D4**：配 `playgrounds/svelte` + `scripts/cdp-svelte-rapid.mjs` 连点验收。
 2. **API 与实现**：`createThemeAnimation(options)` 返回 `{ trigger, toggleTheme, isDark, finished }`——`trigger` 为 action（`use:trigger`，卸载时清空引用）；`isDark` / `finished` 为 `Readable` store；`onMount` 返回清理函数（不引 `onDestroy`）；非受控语义、受控同步协议（`waitForThemeSync`）、降级、多实例 / 跨标签页同步全部复用 core，**core 零改动**。
 3. **里程碑**：M1 适配层 + 单测（`packages/svelte`、`tsup.config.ts`、`vitest.config.ts`、根 devDeps）→ M2 发布面（根 `package.json` `./svelte` exports + optional peer + changeset minor）→ M3 playground + CDP 连点脚本 + CI typecheck 行 → M4 文档 / 门面 + 发版（minor → 0.8.0）。§8 按 2026-09-24 注保持规划原貌，不再更新。
-4. **验收**：见 §9-12；门禁四件套 + `verify:package` + docs typecheck / lint + 五 playground typecheck + 实机连点验收。
+4. **验收与发版**：见 §9-12；门禁四件套（354 例单测）+ `verify:package` + docs typecheck / lint / build + 五 playground typecheck + 实机连点验收（基线 + CPU 4x）通过。补充 **Svelte 4.2.20 冒烟**（临时目录，未入库）：SSR 导入、非受控挂载 / 点击切换 / 写回 `localStorage`、受控 `Readable<boolean>` store 初始读取与 `onChange` 回调均通过——日常 CI 仍只跑 5.61.1，`>=4` 兼容性按 API 面 + 冒烟保证，SvelteKit SSR 与 Svelte 5 实验性 async 模式未实测。发版 commit（`chore(release): 发布 0.8.0`）并入本 PR 一次合并（避免单独发版 PR 多一次 `docs-release` 镜像与文档站构建）；随后轻量 tag `v0.8.0` 触发 release workflow 发布 npm。
+5. **实施要点 / 偏差**：单测 `createThemeAnimation.test.ts`（32 例）+ `ssr.test.ts`（2 例）；`vitest.config.ts` 用 `test.projects` 拆 `svelte` / `svelte-ssr`（`svelteTesting()` 的 browser 条件全局生效会弄红 React 受控 3 例）；`trigger` 返回 `{ destroy }` 卸载清引用（不追求 Svelte 5.29+ `{@attach}`）；`pnpm-workspace.yaml` `trustPolicyExclude` 加 `chokidar@4.0.3`（`svelte-check@4.8.1` 传递依赖 `no-downgrade`，仅本地工具链）；文档漂移复核修复 `scripts/copy-nuxt-runtime.mjs` 手写入口清单漏列 `svelte.d.ts`（改从 `package.json` exports 推导，并在 `verify-package.mjs` 增加声明泄漏断言），同步 hero 框架计数 4 → 5、`layout.tsx` keywords、GitHub 模板、`SECURITY.md`、CI 注释。
 
 ### v1.27（2026-12-05）
 
