@@ -36,12 +36,11 @@ overrides:
   'minimatch@11': ^11.0.10
   'node-forge@1': ^1.4.4
   'terser@5': ^5.51.4
+  # 2026-12-17 Dependabot #218：semver 6.x ReDoS（< 6.3.2），纸面范围已含修复版但锁文件仍钉 6.3.1。
+  'semver@6': ^6.3.2
 
-# semver@6.3.1（2023-07 发布，nuxt 3 的依赖）无 provenance，semver 自 7.5.1（2024）
-# 起才携带证明；6.x 全线无证明属早期发布的正常情况，精确排除这一个版本。
 # chokidar@4.0.3（2024-12 发布，svelte-check@4.8.1 的传递依赖，仅 playgrounds/svelte 本地
 # typecheck 用、不进发布包）无 provenance 而 4.0.1 有，触发 no-downgrade；paulmillr/chokidar
-# 老牌包，精确排除该版本。
+# 老牌包，精确排除该版本。（semver@6.3.1 的旧排除已随 #218 修复移除：6.3.2 带 provenance。）
 trustPolicyExclude:
-  - 'semver@6.3.1'
   - 'chokidar@4.0.3'
