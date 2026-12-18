@@ -106,8 +106,12 @@ export {
   isShapeAnimationType,
   isSweepAnimationType,
 } from './masks'
+/** MaskGeometry / QrGridMaskSpec 出现在 ResolvedAnimationOptions 的字段上，必须公开
+ *  re-export，否则 rollup-plugin-dts 会警告下游可能 TS2742。 */
 export type {
   CircleHoleGeometry,
+  MaskGeometry,
+  QrGridMaskSpec,
   RectProvider,
   RevealMaskSpec,
 } from './masks'
