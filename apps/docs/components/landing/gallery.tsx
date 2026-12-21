@@ -18,7 +18,8 @@ import {
   useThemeAnimation,
 } from 'theme-switch-animation/react'
 
-import { SectionHeader } from '@/components/landing/section-header'
+import { Eyebrow } from '@/components/landing/eyebrow'
+import { Reveal } from '@/components/landing/reveal'
 import { FlowNumber } from '@/components/ui/flow-number'
 
 /** 每张卡片的迷你图形标（stroke 风格，颜色走图标砖的 currentColor） */
@@ -546,7 +547,8 @@ function GalleryCard({
   useEffect(() => setMounted(true), [])
 
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-surface p-6">
+    // 卡片走 .gallery-card(模板 feature-card 变体):hairline + wash 底 + hover 上浮
+    <article className="gallery-card flex flex-col">
       {/* 头部行：图标 + 标题/副标题 + 触发按钮，左右排布垂直居中；
           一行放不下时按钮自动换行并水平居中（flex-wrap + justify-center）。
           触发按钮是本库受控模式的活演示：ref 必须始终挂载（库取
@@ -714,13 +716,18 @@ export function GallerySection() {
   const [easing, setEasing] = useState('ease-in-out')
 
   return (
-    <section id="gallery" className="scroll-mt-14 border-t border-border">
-      <div className="mx-auto w-full max-w-6xl px-6 py-20 sm:py-24">
-        <SectionHeader
-          eyebrow="02 / 动画演示"
-          sub="点击卡片中央按钮播放动画，方向与参数可在卡内调整。"
-          title="Try Different Animations"
-        />
+    <section id="gallery" className="section" aria-labelledby="gallery-title">
+      <div className="container-page">
+        <Reveal>
+          <Eyebrow>LIVE DEMO</Eyebrow>
+          <h2 className="display-2 mt-3" id="gallery-title">
+            十五种蒙版,即点即演。
+          </h2>
+          <p className="body-text mt-4">
+            点击卡片右侧按钮播放动画,方向与参数可在卡内调整;全局 duration /
+            easing 档位对十五张卡同时生效。
+          </p>
+        </Reveal>
 
         <div className="mx-auto mt-10 flex w-fit max-w-full flex-col items-center gap-2.5 rounded-lg border border-border bg-surface p-5">
           <ParamGroup<number>
@@ -739,7 +746,7 @@ export function GallerySection() {
           />
         </div>
 
-        <div className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {ANIMATION_TYPES.map((t) => (
             <GalleryCard
               key={t.type}

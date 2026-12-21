@@ -1,7 +1,8 @@
 import { Accordion, Typography } from '@heroui/react'
 import { ChevronDown } from 'lucide-react'
 
-import { SectionHeader } from '@/components/landing/section-header'
+import { Eyebrow } from '@/components/landing/eyebrow'
+import { Reveal } from '@/components/landing/reveal'
 
 const FAQS = [
   {
@@ -40,10 +41,15 @@ const FAQS = [
 
 export function FaqSection() {
   return (
-    <section id="faq" className="scroll-mt-14 border-t border-border">
-      {/* 定宽居中（better-admin 同款）：FAQ 是阅读型内容，不像特性区需要通栏 */}
-      <div className="mx-auto w-full max-w-3xl px-6 py-20 sm:py-24">
-        <SectionHeader eyebrow="04 / FAQ" title="常见问题" />
+    <section className="section" id="faq" aria-labelledby="faq-title">
+      {/* 定宽居中：FAQ 是阅读型内容，不像特性区需要通栏 */}
+      <div className="container-narrow">
+        <Reveal>
+          <Eyebrow>FAQ</Eyebrow>
+          <h2 className="display-2 mt-3" id="faq-title">
+            常见问题。
+          </h2>
+        </Reveal>
 
         {/* Accordion（react-aria DisclosureGroup）：高度 + 淡入过渡，同一时间只展开一项。
             内边距/分隔线等全部走组件默认样式，不做定制 */}
