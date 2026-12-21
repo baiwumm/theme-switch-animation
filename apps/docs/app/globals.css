@@ -582,6 +582,30 @@
     font-weight: 700;
     font-size: 16px;
     letter-spacing: -0.01em;
+    /* $ 提示符先落位,320ms 后命令淡入(模板节奏;纯 CSS,零 JS 依赖) */
+    animation: install-fade 200ms cubic-bezier(0.22, 0.61, 0.36, 1) 320ms both;
+  }
+
+  @keyframes install-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* 安装条的光标只陪场 320ms,命令淡入后收掉 */
+  .install-strip .caret {
+    animation:
+      caret-blink 900ms steps(1) infinite,
+      caret-vanish 1ms linear 320ms forwards;
+  }
+
+  @keyframes caret-vanish {
+    to {
+      opacity: 0;
+    }
   }
 
   .copy-btn {
@@ -731,6 +755,18 @@
     height: 2px;
     border-radius: 2px;
     background: var(--accent);
+    /* 下划线只在活动 tab 上渲染,tab 切换即重挂载,弹入替代 motion 的 layoutId 滑动 */
+    transform-origin: center;
+    animation: underline-in 220ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  @keyframes underline-in {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
   }
 
   .code-scroll {
@@ -759,6 +795,19 @@
     color: var(--foreground);
     white-space: pre;
     tab-size: 2;
+    /* key={lang} 重挂载时重放本动画,替代 AnimatePresence 的进出滑移 */
+    animation: code-in 220ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+
+  @keyframes code-in {
+    from {
+      opacity: 0;
+      transform: translateX(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   .code-line {
@@ -1162,6 +1211,18 @@
     width: 2px;
     border-radius: 2px;
     background: var(--accent);
+    /* 指示条随活动行重挂载,纵向展开入场(原 layoutId 滑动的纯 CSS 替代) */
+    transform-origin: center;
+    animation: toc-rule-in 300ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  @keyframes toc-rule-in {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
   }
 
   .toc-minutes {
@@ -1318,15 +1379,30 @@
     color: var(--foreground);
   }
 
+  /* 手风琴:grid-template-rows 0fr↔1fr 过渡做高度动画(纯 CSS,替代 motion 的
+     height auto 过渡;内层 overflow+min-height 负责裁切) */
   .log-body {
-    overflow: hidden;
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 240ms cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 240ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .log-entry[data-open="true"] .log-body {
+    grid-template-rows: 1fr;
+    opacity: 1;
   }
 
   .log-body-inner {
-    padding: 0 18px 18px;
+    overflow: hidden;
+    min-height: 0;
+    /* padding 不能放在这一层:0fr 收拢时 padding 撑出 18px 残留,内移到 .log-copy */
   }
 
   .log-copy {
+    padding: 0 18px 18px;
     font-size: 15px;
     line-height: 1.7;
     max-width: 66ch;
@@ -1431,8 +1507,23 @@
 
   /* ---------- 动效 ---------- */
 
+  /* 滚动入场:Reveal 组件(IntersectionObserver)在进入视口时挂 is-visible,
+     transition + --reveal-delay 完成错峰上浮;初始隐藏态依赖 JS 挂类,
+     prefers-reduced-motion 下全局兜底把过渡时长压到瞬时 */
   .reveal {
+    opacity: 0;
+    transform: translateY(10px);
     will-change: opacity, transform;
+  }
+
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 450ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      transform 450ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition-delay: var(--reveal-delay, 0s);
+    will-change: auto;
   }
 }
 

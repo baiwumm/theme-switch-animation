@@ -1,9 +1,6 @@
 'use client'
 
 import { Plus } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
-
-import { EASE_IO } from '@/lib/motion'
 
 type Entry = {
   version: string
@@ -18,9 +15,11 @@ type Props = {
   onToggle: () => void
 }
 
-/** 单条版本记录:motion 高度过渡的手风琴,`+` 旋 45° 变 `×`,展开时圆点填绿 */
+/**
+ * 单条版本记录:高度动画由 globals.css 的 grid-template-rows 0fr↔1fr
+ * 过渡完成(零 motion),`+` 旋 45° 变 `×`,展开时圆点填绿。
+ */
 export function LogEntry({ entry, open, onToggle }: Props) {
-  const reduce = useReducedMotion()
   const panelId = `log-${entry.version.replace(/\./g, '-')}`
   const triggerId = `${panelId}-trigger`
 
@@ -51,23 +50,17 @@ export function LogEntry({ entry, open, onToggle }: Props) {
         </button>
       </h3>
 
-      <motion.div
+      <section
         className="log-body"
         id={panelId}
-        role="region"
         aria-labelledby={triggerId}
         aria-hidden={!open}
         inert={!open}
-        initial={false}
-        animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
-        transition={
-          reduce ? { duration: 0 } : { duration: 0.24, ease: EASE_IO }
-        }
       >
         <div className="log-body-inner">
           <p className="log-copy">{entry.body}</p>
         </div>
-      </motion.div>
+      </section>
     </article>
   )
 }

@@ -1,6 +1,5 @@
 'use client'
 
-import { motion, useReducedMotion } from 'motion/react'
 import type { ComponentType } from 'react'
 
 import {
@@ -13,7 +12,6 @@ import {
 import { setLang, useCodeTab } from '@/components/landing/use-code-tab'
 import type { CodeFramework } from '@/constants/content'
 import { codePanel } from '@/constants/content'
-import { EASE_IO } from '@/lib/motion'
 
 const marks: Record<CodeFramework, ComponentType<{ className?: string }>> = {
   react: ReactMark,
@@ -23,10 +21,12 @@ const marks: Record<CodeFramework, ComponentType<{ className?: string }>> = {
   next: NextMark,
 }
 
-/** 框架 tab:绿色下划线用 motion layoutId 在 tab 间滑动;方向键可切换 */
+/**
+ * 框架 tab(零 motion):下划线只渲染在活动 tab 上,切换即重挂载,
+ * globals.css 的 underline-in 弹入替代 layoutId 滑动;方向键可循环切换。
+ */
 export function TabSwitch() {
   const lang = useCodeTab()
-  const reduce = useReducedMotion()
 
   function move(from: CodeFramework, delta: number) {
     const current = codePanel.tabs.findIndex((item) => item.id === from)
@@ -65,13 +65,7 @@ export function TabSwitch() {
             <Mark />
             {tab.label}
             {active ? (
-              <motion.span
-                layoutId="tab-underline"
-                className="tab-underline"
-                transition={
-                  reduce ? { duration: 0 } : { duration: 0.22, ease: EASE_IO }
-                }
-              />
+              <span className="tab-underline" aria-hidden="true" />
             ) : null}
           </button>
         )
