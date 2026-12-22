@@ -1,171 +1,132 @@
-import { Typography } from '@heroui/react'
+import { CircleDot } from 'lucide-react'
 import Link from 'next/link'
+import type { ComponentType } from 'react'
 
-import { GithubIcon } from '@/components/ui/brand-icons'
-import { AUTHOR_URL, BEIAN, NPM_URL, REPO_URL } from '@/constants/site'
+import { GithubIcon, NpmIcon } from '@/components/ui/brand-icons'
+import { footer } from '@/constants/content'
+import { AUTHOR_URL, BEIAN } from '@/constants/site'
 
 /** 公安备案号里提取纯数字，拼查询链接（better-admin 同款做法） */
 const POLICE_CODE = BEIAN.police.match(/\d+/)?.[0] ?? ''
 
-const RESOURCE_LINKS = [
-  { label: 'GitHub 仓库', href: REPO_URL },
-  { label: 'npm 包', href: NPM_URL },
-  { label: 'Issues / 反馈', href: `${REPO_URL}/issues` },
-] as const
+/** simple-icons 徽标没有 size 入口，包一层对齐 lucide 的签名 */
+function GithubGlyph() {
+  return <GithubIcon className="size-3.5 shrink-0" />
+}
 
-const RELATED_LINKS = [
-  { label: 'next-themes', href: 'https://github.com/pacocoursey/next-themes' },
-  {
-    label: '@nuxtjs/color-mode',
-    href: 'https://github.com/nuxt-modules/color-mode',
-  },
-  {
-    label: 'View Transitions API 规范',
-    href: 'https://drafts.csswg.org/css-view-transitions-1/',
-  },
-  {
-    label: 'magicui（形状观感参考）',
-    href: 'https://magicui.design/docs/components/animated-theme-toggler',
-  },
-] as const
+function NpmGlyph() {
+  return <NpmIcon className="size-3.5 shrink-0" />
+}
+
+const LINK_GLYPHS: ComponentType<{ size?: number }>[] = [
+  GithubGlyph,
+  CircleDot,
+  NpmGlyph,
+]
 
 export function Footer() {
   return (
-    <footer className="border-t border-border">
-      <div className="mx-auto w-full max-w-6xl px-6 py-16">
-        <div className="grid gap-10 sm:grid-cols-3">
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2.5">
-              {/* biome-ignore lint/performance/noImgElement: 装饰性 logo（alt=""），明暗双图靠 CSS 切换，不值得上 next/image */}
+    <footer className="site-footer">
+      <div className="container-page">
+        <div className="footer-grid">
+          <div>
+            <div className="footer-brand">
+              {/* 项目 Logo:亮暗双图靠 CSS 切换 */}
+              {/* biome-ignore lint/performance/noImgElement: 装饰性 logo(alt=""),不值得上 next/image */}
               <img
                 src="/logo-light.svg"
                 alt=""
-                className="size-7 rounded-lg dark:hidden"
+                className="size-5 rounded-md dark:hidden"
               />
-              {/* biome-ignore lint/performance/noImgElement: 同上，暗色档 logo */}
+              {/* biome-ignore lint/performance/noImgElement: 同上,暗色档 logo */}
               <img
                 src="/logo-dark.svg"
                 alt=""
-                className="hidden size-7 rounded-lg dark:block"
+                className="hidden size-5 rounded-md dark:block"
               />
-              <Typography type="body-sm" weight="semibold">
-                theme-switch-animation
-              </Typography>
+              theme-switch-animation
             </div>
-            <Typography
-              className="max-w-xs leading-relaxed"
-              color="muted"
-              type="body-xs"
-            >
-              基于 View Transitions API 的跨框架主题切换动画库。
-            </Typography>
+            <p className="footer-line">{footer.line}</p>
           </div>
 
-          <nav aria-label="资源链接" className="flex flex-col gap-3">
-            <Typography type="body-sm" weight="semibold">
-              资源
-            </Typography>
-            <ul className="flex flex-col gap-2">
-              {RESOURCE_LINKS.map((link) => (
-                <li key={link.label}>
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sm text-muted transition-colors hover:text-accent"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <nav aria-label="社区链接" className="community">
+            {footer.community.map((item, index) => {
+              const Glyph = LINK_GLYPHS[index] ?? GithubGlyph
+              return (
+                <a
+                  key={item.label}
+                  className="community-link"
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Glyph size={13} />
+                  {item.label}
+                </a>
+              )
+            })}
           </nav>
 
-          <nav aria-label="相关项目" className="flex flex-col gap-3">
-            <Typography type="body-sm" weight="semibold">
-              相关项目
-            </Typography>
-            <ul className="flex flex-col gap-2">
-              {RELATED_LINKS.map((link) => (
-                <li key={link.label}>
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sm text-muted transition-colors hover:text-accent"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-
-        <div className="mt-14 flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} baiwumm · MIT License</span>
-          <div className="flex flex-col gap-2 sm:items-end">
-            <span className="flex items-center gap-4">
+          <div className="footer-note">
+            <p>{footer.note}</p>
+            <p>
               <Link
                 href={AUTHOR_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="transition-colors hover:text-accent"
+                className="link-draw"
               >
                 baiwumm.com
               </Link>
+            </p>
+          </div>
+        </div>
+
+        <div className="footer-bottom">
+          <span>{footer.bottom}</span>
+
+          {/* 备案两连（Env 可覆盖，设空串隐藏） */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {BEIAN.icp ? (
               <a
-                href={REPO_URL}
+                href="https://beian.miit.gov.cn/"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-accent"
+                className="inline-flex items-center gap-1 transition-colors hover:text-[var(--foreground)]"
               >
-                <GithubIcon className="size-3.5" />
-                Source
+                {/* biome-ignore lint/performance/noImgElement: 备案官方小图标，不值得上 next/image */}
+                <img
+                  src="/beian/icp.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  width={14}
+                  height={14}
+                  loading="lazy"
+                />
+                {BEIAN.icp}
               </a>
-            </span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
-              {BEIAN.icp ? (
-                <a
-                  href="https://beian.miit.gov.cn/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 transition-colors hover:text-accent"
-                >
-                  {/* biome-ignore lint/performance/noImgElement: 备案官方小图标，不值得上 next/image */}
-                  <img
-                    src="/beian/icp.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0"
-                    width={14}
-                    height={14}
-                    loading="lazy"
-                  />
-                  {BEIAN.icp}
-                </a>
-              ) : null}
-              {POLICE_CODE ? (
-                <a
-                  href={`https://beian.mps.gov.cn/#/query/webSearch?code=${POLICE_CODE}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 transition-colors hover:text-accent"
-                >
-                  {/* biome-ignore lint/performance/noImgElement: 同上，公安备案图标 */}
-                  <img
-                    src="/beian/gongan.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0"
-                    width={14}
-                    height={14}
-                    loading="lazy"
-                  />
-                  {BEIAN.police}
-                </a>
-              ) : null}
-            </div>
+            ) : null}
+            {POLICE_CODE ? (
+              <a
+                href={`https://beian.mps.gov.cn/#/query/webSearch?code=${POLICE_CODE}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 transition-colors hover:text-[var(--foreground)]"
+              >
+                {/* biome-ignore lint/performance/noImgElement: 同上，公安备案图标 */}
+                <img
+                  src="/beian/gongan.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  width={14}
+                  height={14}
+                  loading="lazy"
+                />
+                {BEIAN.police}
+              </a>
+            ) : null}
           </div>
         </div>
       </div>

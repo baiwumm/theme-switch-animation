@@ -8,6 +8,12 @@ export const SITE_URL = (
 ).replace(/\/+$/, '')
 export const REPO_URL =
   'https://github.com/baiwumm/theme-switch-animation' as const
+export const ISSUES_URL = `${REPO_URL}/issues` as const
+/** good first issue 过滤视图：新贡献者的友好起点 */
+export const FIRST_ISSUES_URL =
+  `${REPO_URL}/issues?q=label%3A%22good+first+issue%22` as const
+/** Discussions 欢迎帖（#19，双语路由表结构） */
+export const DISCUSSIONS_URL = `${REPO_URL}/discussions/19` as const
 export const NPM_URL =
   'https://www.npmjs.com/package/theme-switch-animation' as const
 export const AUTHOR_URL = 'https://baiwumm.com' as const
