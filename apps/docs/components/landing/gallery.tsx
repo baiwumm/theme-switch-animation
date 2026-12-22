@@ -1,12 +1,5 @@
 'use client'
 
-import {
-  Button,
-  Chip,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from '@heroui/react'
 import { Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { JSX, SVGProps } from 'react'
@@ -424,10 +417,10 @@ const CELL_SHAPE_OPTIONS: ReadonlyArray<{
 ]
 
 /**
- * 参数选择组（HeroUI ToggleButtonGroup，单选受控）。
- * 选项值的类型横跨 number / string / boolean | 'auto'，统一走 String() 做 key；
+ * 参数选择组（自建 .seg 单选受控，替代 HeroUI ToggleButtonGroup）。
+ * 选项值的类型横跨 number / string / boolean | 'auto'，统一走 String() 比较与做 key；
  * 泛型在调用点显式给定（onChange 是 Dispatch，推断不出联合里的具体分支）。
- * react-aria 单选组允许点选中的项取消选择（keys 变空），此时忽略、保持当前值。
+ * 单选语义走 aria-pressed（radio 语义需要 roving tabindex，按钮组足够）。
  */
 function ParamGroup<T extends number | string | boolean>({
   label,
@@ -459,28 +452,23 @@ function ParamGroup<T extends number | string | boolean>({
       >
         {label}
       </span>
-      <ToggleButtonGroup
-        aria-label={label}
-        size="sm"
-        selectedKeys={new Set([String(value)])}
-        selectionMode="single"
-        onSelectionChange={(keys) => {
-          const first = [...keys][0]
-          if (first === undefined) return
-          const hit = options.find((o) => String(o.value) === String(first))
-          if (hit) onChange(hit.value)
-        }}
-      >
-        {options.map((o) => (
-          <ToggleButton
-            key={String(o.value)}
-            id={String(o.value)}
-            className="px-2 font-mono text-xs"
-          >
-            {o.label}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
+      <fieldset className="seg" aria-label={label}>
+        {options.map((o) => {
+          const selected = String(o.value) === String(value)
+          return (
+            <button
+              key={String(o.value)}
+              type="button"
+              className="seg-item"
+              data-selected={selected}
+              aria-pressed={selected}
+              onClick={() => onChange(o.value)}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </fieldset>
     </div>
   )
 }
@@ -552,7 +540,7 @@ function GalleryCard({
       {/* 头部行：图标 + 标题/副标题 + 触发按钮，左右排布垂直居中；
           一行放不下时按钮自动换行并水平居中（flex-wrap + justify-center）。
           触发按钮是本库受控模式的活演示：ref 必须始终挂载（库取
-          getBoundingClientRect 中心当动画圆心），HeroUI Button 会透传到内部 button */}
+          getBoundingClientRect 中心当动画圆心），原生 button 直接透传 */}
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4 pb-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface-secondary text-accent">
@@ -561,36 +549,29 @@ function GalleryCard({
           {/* flex-1：文字块吃掉剩余宽度，超长 hint 截断而不是把按钮挤到换行，
               保证同行卡片的头部形态一致（按钮都和标题同排） */}
           <div className="min-w-0 flex-1">
-            <Typography
-              className="font-mono tracking-wide"
-              type="body-sm"
-              weight="semibold"
-            >
+            <span className="block truncate font-mono text-sm font-bold tracking-wide">
               {label}
-            </Typography>
-            <Typography className="truncate" color="muted" type="body-xs">
-              {hint}
-            </Typography>
+            </span>
+            <span className="block truncate text-xs text-muted">{hint}</span>
           </div>
         </div>
         {/* 触发按钮是本库受控模式的活演示：ref 必须始终挂载（库取
-            getBoundingClientRect 中心当动画圆心），HeroUI Button 会透传到内部 button；
-            尺寸与样式全部走组件默认 */}
-        <Button
+            getBoundingClientRect 中心当动画圆心），原生 button 直接透传；
+            样式走 globals.css 的 .icon-btn--lg */}
+        <button
           ref={ref}
-          isIconOnly
-          size="lg"
-          variant="outline"
+          type="button"
+          className="icon-btn icon-btn--lg"
           data-animation-type={animationType}
           aria-label={`播放 ${label} 动画并切换主题`}
-          onPress={toggleTheme}
+          onClick={toggleTheme}
         >
           {mounted && isDark ? (
             <Moon className="size-4" />
           ) : (
             <Sun className="size-4" />
           )}
-        </Button>
+        </button>
       </div>
 
       {/* 参数行（全局预设的当前值 + 卡片独立的方向选择）：
@@ -599,16 +580,16 @@ function GalleryCard({
       <div className="flex flex-1 flex-col gap-2 border-t border-border pt-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted">Duration</span>
-          <Chip className="font-mono">
+          <span className="chip">
             {/* 数值滚动：全局切换档位时 15 张卡同步滚到新值 */}
             <FlowNumber suffix="ms" value={duration} />
-          </Chip>
+          </span>
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted">Easing</span>
-          <Chip className="max-w-[70%] font-mono">
+          <span className="chip max-w-[70%]">
             <span className="truncate">{easing}</span>
-          </Chip>
+          </span>
         </div>
         {initialDirection !== undefined && (
           <div className="pt-0.5">
@@ -631,53 +612,35 @@ function GalleryCard({
         {initialCellShape !== undefined && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted">Cell</span>
-            <div className="flex gap-1.5">
-              <ToggleButtonGroup
-                aria-label="Cell shape"
-                size="sm"
-                selectedKeys={new Set([cellShape])}
-                selectionMode="single"
-                onSelectionChange={(keys) => {
-                  const first = [...keys][0]
-                  if (first === undefined) return
-                  const hit = CELL_SHAPE_OPTIONS.find((o) => o.value === first)
-                  if (hit) setCellShape(hit.value)
-                }}
-              >
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <fieldset className="seg" aria-label="Cell shape">
                 {CELL_SHAPE_OPTIONS.map((s) => (
-                  <ToggleButton
+                  <button
                     key={s.value}
-                    id={s.value}
-                    className="px-2 font-mono text-xs"
+                    type="button"
+                    className="seg-item"
+                    data-selected={cellShape === s.value}
+                    aria-pressed={cellShape === s.value}
+                    onClick={() => setCellShape(s.value)}
                   >
                     {s.label}
-                  </ToggleButton>
+                  </button>
                 ))}
-              </ToggleButtonGroup>
-              <ToggleButtonGroup
-                aria-label="Cell size"
-                size="sm"
-                selectedKeys={new Set([String(cellSize)])}
-                selectionMode="single"
-                onSelectionChange={(keys) => {
-                  const first = [...keys][0]
-                  if (first === undefined) return
-                  const hit = CELL_SIZE_OPTIONS.find(
-                    (o) => String(o.value) === String(first),
-                  )
-                  if (hit) setCellSize(hit.value)
-                }}
-              >
+              </fieldset>
+              <fieldset className="seg" aria-label="Cell size">
                 {CELL_SIZE_OPTIONS.map((c) => (
-                  <ToggleButton
-                    key={c.value}
-                    id={String(c.value)}
-                    className="px-2 font-mono text-xs"
+                  <button
+                    key={String(c.value)}
+                    type="button"
+                    className="seg-item"
+                    data-selected={cellSize === c.value}
+                    aria-pressed={cellSize === c.value}
+                    onClick={() => setCellSize(c.value)}
                   >
                     {c.label}
-                  </ToggleButton>
+                  </button>
                 ))}
-              </ToggleButtonGroup>
+              </fieldset>
             </div>
           </div>
         )}
@@ -729,7 +692,8 @@ export function GallerySection() {
           </p>
         </Reveal>
 
-        <div className="mx-auto mt-10 flex w-fit max-w-full flex-col items-center gap-2.5 rounded-lg border border-border bg-surface p-5">
+        {/* 两个全局筛选并排一行:窄屏放不下时自动换行 */}
+        <div className="mx-auto mt-10 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-8 gap-y-2.5 rounded-lg border border-border bg-surface p-5">
           <ParamGroup<number>
             align="center"
             label="duration"

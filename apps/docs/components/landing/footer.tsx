@@ -1,8 +1,7 @@
-import { CircleDot, MessageSquare } from 'lucide-react'
+import { CircleDot } from 'lucide-react'
 import Link from 'next/link'
 import type { ComponentType } from 'react'
 
-import { BrandGlyph } from '@/components/landing/brand-glyph'
 import { GithubIcon, NpmIcon } from '@/components/ui/brand-icons'
 import { footer } from '@/constants/content'
 import { AUTHOR_URL, BEIAN } from '@/constants/site'
@@ -22,7 +21,6 @@ function NpmGlyph() {
 const LINK_GLYPHS: ComponentType<{ size?: number }>[] = [
   GithubGlyph,
   CircleDot,
-  MessageSquare,
   NpmGlyph,
 ]
 
@@ -33,7 +31,19 @@ export function Footer() {
         <div className="footer-grid">
           <div>
             <div className="footer-brand">
-              <BrandGlyph size={18} />
+              {/* 项目 Logo:亮暗双图靠 CSS 切换 */}
+              {/* biome-ignore lint/performance/noImgElement: 装饰性 logo(alt=""),不值得上 next/image */}
+              <img
+                src="/logo-light.svg"
+                alt=""
+                className="size-5 rounded-md dark:hidden"
+              />
+              {/* biome-ignore lint/performance/noImgElement: 同上,暗色档 logo */}
+              <img
+                src="/logo-dark.svg"
+                alt=""
+                className="hidden size-5 rounded-md dark:block"
+              />
               theme-switch-animation
             </div>
             <p className="footer-line">{footer.line}</p>
@@ -118,10 +128,6 @@ export function Footer() {
               </a>
             ) : null}
           </div>
-
-          <a className="credit-link" href={footer.credit.href}>
-            {footer.credit.label}
-          </a>
         </div>
       </div>
     </footer>

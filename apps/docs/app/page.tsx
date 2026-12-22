@@ -1,4 +1,3 @@
-import { ChangelogSection } from '@/components/landing/changelog'
 import { CommunityCard } from '@/components/landing/community-card'
 import { Counters } from '@/components/landing/counters'
 import { DocsCard } from '@/components/landing/docs-card'
@@ -41,7 +40,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <ChangelogSection />
         <FaqSection />
       </main>
 

@@ -1,6 +1,4 @@
 @import "tailwindcss";
-/* HeroUI v3：组件样式与 design tokens（--background / --surface / --accent…），无需 Provider 与 tailwind config */
-@import "@heroui/styles";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -24,8 +22,9 @@
 
 /*
  * 视觉体系（2026-12-21 模板移植：open-source-project-homepage 的 warm-paper +
- * terminal-green 调色板）。HeroUI 语义 token 是唯一色源——模板组件类与画廊的
- * HeroUI 组件（Button/Chip/ToggleButtonGroup）都引用同一批变量，换肤一处生效：
+ * terminal-green 调色板）。语义 token 在下方 :root / .dark 自持（移除
+ * @heroui/styles 后不再有外部 token 供应）——模板组件类、画廊原生控件与
+ * Tailwind 语义工具类（--color-* 映射）引用同一批变量，换肤一处生效：
  *
  *   paper(#faf8f2)   → --background        页面底
  *   card(#ffffff)    → --surface           卡片/代码窗底
@@ -43,6 +42,21 @@
   --font-sans: var(--font-sans-stack);
   --font-mono: var(--font-mono-stack);
 
+  /* 语义工具类映射：bg-surface / text-muted / border-border / bg-accent… 全部
+     指回自持 token（原先由 @heroui/styles 的 @theme 供应） */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-tertiary: var(--surface-tertiary);
+  --color-overlay: var(--overlay);
+  --color-muted: var(--muted);
+  --color-default: var(--default);
+  --color-border: var(--border);
+  --color-separator: var(--separator);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-hover: var(--accent-hover);
   --color-card: var(--surface);
   --color-primary: var(--accent);
   --color-muted-foreground: var(--muted);
@@ -78,6 +92,7 @@
 
   --accent: #2f9e44;
   --accent-foreground: #faf8f2;
+  --accent-hover: #237a34;
   --focus: var(--accent);
   --link: var(--accent);
 
@@ -89,8 +104,8 @@
 
 /*
  * 暗色档：warm-terminal（自拟，暖灰绿底 + 同一品牌绿提亮一档）。
- * HeroUI 的 --surface-hover / --accent-soft 等计算色都是
- * color-mix(… var(--surface) / var(--accent) …)，改源 token 即可联动。
+ * 所有引用方（模板类 / 原生控件 / Tailwind 工具类）都读这批源 token，
+ * 改一处即全站联动。
  */
 .dark {
   --background: #151714;
@@ -106,6 +121,7 @@
 
   --accent: #45b855;
   --accent-foreground: #151714;
+  --accent-hover: #6fce7e;
   --focus: var(--accent);
   --link: var(--accent);
 
@@ -390,6 +406,91 @@
     color: var(--foreground);
   }
 
+  /* 方形图标按钮(顶栏 GitHub/npm/主题切换、画廊触发、回顶):
+     自建版替代 HeroUI Button isIconOnly,hairline + 表面底 + mono 交互色 */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      color 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      border-color 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      background-color 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .icon-btn:hover {
+    color: var(--foreground);
+    border-color: color-mix(in oklab, var(--foreground) 30%, var(--border));
+  }
+
+  .icon-btn:active {
+    transform: scale(0.96);
+  }
+
+  /* 画廊卡片的触发按钮(原 HeroUI size lg):40px,绿描边呼应品牌色;
+     ref 直接挂原生 button,库取 getBoundingClientRect 中心当动画圆心 */
+  .icon-btn--lg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .icon-btn--lg:hover {
+    color: var(--accent);
+    border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+  }
+
+  /* 参数选择组(自建,替代 HeroUI ToggleButtonGroup):wash 底药丸容器 +
+     选中项浮起表面色,单选语义走 aria-pressed + fieldset 分组 */
+  .seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    max-width: 100%;
+    /* fieldset 重置:默认边框/内距清掉,min-inline-size 防 min-content 撑破容器 */
+    border: 0;
+    margin: 0;
+    min-inline-size: 0;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--default);
+  }
+
+  .seg-item {
+    height: 26px;
+    padding-inline: 10px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      color 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      background-color 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .seg-item:hover {
+    color: var(--foreground);
+  }
+
+  .seg-item[data-selected="true"] {
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
   .link-draw {
     position: relative;
     display: inline-flex;
@@ -582,30 +683,6 @@
     font-weight: 700;
     font-size: 16px;
     letter-spacing: -0.01em;
-    /* $ 提示符先落位,320ms 后命令淡入(模板节奏;纯 CSS,零 JS 依赖) */
-    animation: install-fade 200ms cubic-bezier(0.22, 0.61, 0.36, 1) 320ms both;
-  }
-
-  @keyframes install-fade {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  /* 安装条的光标只陪场 320ms,命令淡入后收掉 */
-  .install-strip .caret {
-    animation:
-      caret-blink 900ms steps(1) infinite,
-      caret-vanish 1ms linear 320ms forwards;
-  }
-
-  @keyframes caret-vanish {
-    to {
-      opacity: 0;
-    }
   }
 
   .copy-btn {
@@ -755,18 +832,6 @@
     height: 2px;
     border-radius: 2px;
     background: var(--accent);
-    /* 下划线只在活动 tab 上渲染,tab 切换即重挂载,弹入替代 motion 的 layoutId 滑动 */
-    transform-origin: center;
-    animation: underline-in 220ms cubic-bezier(0.65, 0, 0.35, 1);
-  }
-
-  @keyframes underline-in {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
   }
 
   .code-scroll {
@@ -795,19 +860,6 @@
     color: var(--foreground);
     white-space: pre;
     tab-size: 2;
-    /* key={lang} 重挂载时重放本动画,替代 AnimatePresence 的进出滑移 */
-    animation: code-in 220ms cubic-bezier(0.65, 0, 0.35, 1) both;
-  }
-
-  @keyframes code-in {
-    from {
-      opacity: 0;
-      transform: translateX(8px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
   }
 
   .code-line {
@@ -1073,6 +1125,14 @@
     background: var(--surface);
   }
 
+  /* GitHub 头像:填满容器并自身裁圆(容器不能 overflow:hidden,会裁掉上方 tooltip) */
+  .avatar-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
   .avatar-tip {
     position: absolute;
     bottom: calc(100% + 10px);
@@ -1211,18 +1271,6 @@
     width: 2px;
     border-radius: 2px;
     background: var(--accent);
-    /* 指示条随活动行重挂载,纵向展开入场(原 layoutId 滑动的纯 CSS 替代) */
-    transform-origin: center;
-    animation: toc-rule-in 300ms cubic-bezier(0.65, 0, 0.35, 1);
-  }
-
-  @keyframes toc-rule-in {
-    from {
-      transform: scaleY(0);
-    }
-    to {
-      transform: scaleY(1);
-    }
   }
 
   .toc-minutes {
@@ -1379,30 +1427,15 @@
     color: var(--foreground);
   }
 
-  /* 手风琴:grid-template-rows 0fr↔1fr 过渡做高度动画(纯 CSS,替代 motion 的
-     height auto 过渡;内层 overflow+min-height 负责裁切) */
   .log-body {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    transition:
-      grid-template-rows 240ms cubic-bezier(0.65, 0, 0.35, 1),
-      opacity 240ms cubic-bezier(0.65, 0, 0.35, 1);
-  }
-
-  .log-entry[data-open="true"] .log-body {
-    grid-template-rows: 1fr;
-    opacity: 1;
+    overflow: hidden;
   }
 
   .log-body-inner {
-    overflow: hidden;
-    min-height: 0;
-    /* padding 不能放在这一层:0fr 收拢时 padding 撑出 18px 残留,内移到 .log-copy */
+    padding: 0 18px 18px;
   }
 
   .log-copy {
-    padding: 0 18px 18px;
     font-size: 15px;
     line-height: 1.7;
     max-width: 66ch;
@@ -1491,39 +1524,56 @@
     color: var(--muted);
   }
 
-  .credit-link {
-    display: inline-block;
-    padding-block: 4px;
-    margin-block: -4px;
-    color: var(--muted);
-    text-decoration: underline;
-    text-decoration-color: color-mix(in oklab, var(--muted) 40%, transparent);
-    text-underline-offset: 2px;
-  }
-
-  .credit-link:hover {
-    color: var(--foreground);
-  }
-
   /* ---------- 动效 ---------- */
 
-  /* 滚动入场:Reveal 组件(IntersectionObserver)在进入视口时挂 is-visible,
-     transition + --reveal-delay 完成错峰上浮;初始隐藏态依赖 JS 挂类,
-     prefers-reduced-motion 下全局兜底把过渡时长压到瞬时 */
   .reveal {
-    opacity: 0;
-    transform: translateY(10px);
     will-change: opacity, transform;
   }
 
-  .reveal.is-visible {
-    opacity: 1;
-    transform: none;
+  /* 回到顶部浮钮(自建,替代 HeroUI Button):收起态不进无障碍树 */
+  .back-to-top {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: color-mix(in oklab, var(--surface) 90%, transparent);
+    backdrop-filter: blur(8px);
+    color: var(--foreground);
+    box-shadow: 0 12px 24px -16px rgba(31, 36, 33, 0.5);
+    cursor: pointer;
     transition:
-      opacity 450ms cubic-bezier(0.22, 0.61, 0.36, 1),
-      transform 450ms cubic-bezier(0.22, 0.61, 0.36, 1);
-    transition-delay: var(--reveal-delay, 0s);
-    will-change: auto;
+      opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      translate 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      scale 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 200ms,
+      border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .back-to-top:hover {
+    border-color: color-mix(in oklab, var(--accent) 50%, var(--border));
+    color: var(--accent);
+    box-shadow: 0 14px 26px -16px rgba(31, 36, 33, 0.6);
+  }
+
+  .back-to-top:active {
+    scale: 0.96;
+  }
+
+  .back-to-top[data-visible="false"] {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.95;
+    visibility: hidden;
+    pointer-events: none;
   }
 }
 
@@ -1595,13 +1645,6 @@
   .footer-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
-  }
-
-  .community {
-    justify-self: start;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 18px;
   }
 }
 

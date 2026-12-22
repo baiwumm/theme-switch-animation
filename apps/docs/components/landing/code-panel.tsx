@@ -1,5 +1,6 @@
 'use client'
 
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { CodeLine, lineText } from '@/components/landing/code-line'
@@ -7,17 +8,15 @@ import { TabSwitch } from '@/components/landing/tab-switch'
 import { useCodeTab } from '@/components/landing/use-code-tab'
 import { WindowChrome } from '@/components/landing/window-chrome'
 import { codePanel } from '@/constants/content'
+import { EASE_IO } from '@/lib/motion'
 
 /** output 注释行的打字时长 */
 const TYPE_MS = 500
 
-/**
- * 五框架代码窗(零 motion):tab 切换经 key={lang} 重挂载 <pre>,
- * 滑入动画由 globals.css 的 code-in 重放;output 行打字机是纯 rAF + setState,
- * reduce-motion 直接呈现全文。
- */
+/** 五框架代码窗:tab 滑动下划线 + 切换滑入 + output 行逐字打出 */
 export function CodePanel() {
   const lang = useCodeTab()
+  const reduce = useReducedMotion()
   const lines = codePanel.samples[lang]
 
   const { total, offsets } = useMemo(() => {
@@ -32,11 +31,10 @@ export function CodePanel() {
     return { total: running, offsets: map }
   }, [lines])
 
-  const [typed, setTyped] = useState(total)
+  const [typed, setTyped] = useState(() => (reduce ? total : 0))
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: lang 是刻意触发器——切 tab 时重启打字动画,体内无需引用
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reduce) {
       setTyped(total)
       return
     }
@@ -50,14 +48,13 @@ export function CodePanel() {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [lang, total, setTyped])
+  }, [total, reduce])
 
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: lang 是刻意触发器——切 tab 后复位横向滚动
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollLeft = 0
-  }, [lang])
+  }, [])
 
   return (
     <div className="code-panel">
@@ -77,26 +74,35 @@ export function CodePanel() {
         tabIndex={0}
         ref={scrollRef}
       >
-        <pre key={lang} className="code-block">
-          {lines.map((line, index) => {
-            const offset = offsets.get(index)
-            return (
-              <CodeLine
-                // biome-ignore lint/suspicious/noArrayIndexKey: 行集合随 tab 静态重建,key 已含 lang
-                key={`${lang}-${index}`}
-                line={line}
-                typed={
-                  offset === undefined
-                    ? undefined
-                    : Math.max(
-                        0,
-                        Math.min(lineText(line).length, typed - offset),
-                      )
-                }
-              />
-            )
-          })}
-        </pre>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.pre
+            key={lang}
+            className="code-block"
+            initial={reduce ? false : { opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -8 }}
+            transition={{ duration: 0.22, ease: EASE_IO }}
+          >
+            {lines.map((line, index) => {
+              const offset = offsets.get(index)
+              return (
+                <CodeLine
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 行集合随 tab 静态重建,key 已含 lang
+                  key={`${lang}-${index}`}
+                  line={line}
+                  typed={
+                    offset === undefined
+                      ? undefined
+                      : Math.max(
+                          0,
+                          Math.min(lineText(line).length, typed - offset),
+                        )
+                  }
+                />
+              )
+            })}
+          </motion.pre>
+        </AnimatePresence>
       </div>
     </div>
   )

@@ -4,7 +4,6 @@ import {
   ISSUES_URL,
   NPM_URL,
   REPO_URL,
-  SITE_URL,
 } from '@/constants/site'
 
 /* ---------------------------------------------------------------- types -- */
@@ -40,16 +39,10 @@ const blank: CodeLine = { tokens: [] }
 
 /* ---------------------------------------------------------------- site -- */
 
-/** stars 为 GitHub 实时值（2026-12 查询 = 8）；页面明示「实时」而非样例数 */
+/** stars:GitHub 实时拉取(components/ui/star-count.tsx)失败时的静态回落快照(2026-12 查询值) */
 export const site = {
   name: 'theme-switch-animation',
-  tagline: '主题切换,但作为一场动画',
-  version: 'v0.8.0',
   stars: 8,
-  license: 'MIT',
-  repoUrl: REPO_URL,
-  docsUrl: SITE_URL,
-  npmUrl: NPM_URL,
 }
 
 export const nav = [
@@ -57,7 +50,6 @@ export const nav = [
   { label: '特性', href: '#features' },
   { label: '演示', href: '#gallery' },
   { label: '文档', href: '#docs' },
-  { label: '更新日志', href: '#changelog' },
   { label: 'FAQ', href: '#faq' },
 ]
 
@@ -404,8 +396,19 @@ export const counters = [
 /* ---------------------------------------------------------------- humans -- */
 
 export const humans = [
-  { initials: 'BW', name: 'baiwumm', role: '作者 · 蒙版几何与像素级验收' },
-  { initials: 'DB', name: 'dependabot[bot]', role: '依赖保鲜,永不抱怨' },
+  {
+    initials: 'BW',
+    name: 'baiwumm',
+    role: '作者 · 蒙版几何与像素级验收',
+    // GitHub 头像自托管副本(public/avatars,2026-12 拉取):国内访客不被 github.com 可达性卡住
+    avatar: '/avatars/baiwumm.png',
+  },
+  {
+    initials: 'DB',
+    name: 'dependabot[bot]',
+    role: '依赖保鲜,永不抱怨',
+    avatar: '/avatars/dependabot.png',
+  },
 ]
 
 export const humansMeta = {
@@ -464,46 +467,54 @@ export const community = {
 
 /* ---------------------------------------------------------------- changelog -- */
 
-export const changelog = {
-  eyebrow: 'CHANGELOG',
-  title: '最近的版本。',
-  entries: [
-    {
-      version: 'v0.8.0',
-      kind: 'minor' as const,
-      summary: 'Svelte 4+ 适配器',
-      body: 'theme-switch-animation/svelte:导出 createThemeAnimation(store + action),转场回调内 await tick();支持非受控与受控模式,isDark 接受布尔或 Readable<boolean> store。',
-    },
-    {
-      version: 'v0.7.1',
-      kind: 'patch' as const,
-      summary: '健壮性与解析兼容批次',
-      body: 'duration / animationType / easing 非法输入静默回落默认值;受控模式主题同步观察范围收紧;blur 蒙版缓存加 64 条 LRU 上限;四个子路径补 default 条件,兼容 CJS 与 node10 解析。',
-    },
-    {
-      version: 'v0.7.0',
-      kind: 'minor' as const,
-      summary: 'reverse 接入面 9 → 11',
-      body: '反向揭开补接 TRIANGLE 与 HEXAGON(凸多边形洞向触发点收拢),reverse 覆盖 11 个类型;auto 档跟随切换方向——切暗正向展开,切亮反向收起。',
-    },
-  ],
-  closing: '更早的条目都在 CHANGELOG.md——semver 排序,没有戏剧性。',
-}
+/**
+ * FAQ 复用「版本记录」卡片手风琴的形态:q 当版本位(编号点),a 当正文。
+ * kind 只控制圆点描边色(minor 琥珀 / patch 深绿),FAQ 全部走 minor 观感。
+ * 收录 5 条最高频问题,其余在 GitHub Discussions / README。
+ */
+export const faqEntries = [
+  {
+    version: '01',
+    kind: 'minor' as const,
+    summary: '浏览器不支持 View Transitions 怎么办？',
+    body: '自动降级为直接切换：Chrome / Edge 111+、Safari 18+、Firefox 144+ 支持完整动画；不支持的环境或系统开启"减少动态效果"时跳过动画，主题状态永远正确，无需任何额外代码。',
+  },
+  {
+    version: '02',
+    kind: 'minor' as const,
+    summary: '受控模式怎么接入 next-themes？',
+    body: '同时传 isDark 与 onChange 即进入受控模式：库不碰 localStorage、不自行改 class，在转场回调内调用 onChange 并等待外部主题系统真实写入 <html> 后再截图；外部系统 300ms 内未同步到位时自动跳过动画直切（不播放旧→旧空转），状态永远正确。next-themes 与 @nuxtjs/color-mode 的完整接线示例见 GitHub README。',
+  },
+  {
+    version: '03',
+    kind: 'minor' as const,
+    summary: '同一个页面挂多个切换按钮，状态会同步吗？',
+    body: '会。非受控模式下所有实例的 isDark 以 <html> 暗色类名为事实源镜像（observeThemeClass）：任一按钮切换后其它按钮立即同步，其它标签页的切换也经 storage 事件同步。页面级"全局主题指示器"等场景可直接复用这个导出。',
+  },
+  {
+    version: '04',
+    kind: 'minor' as const,
+    summary: 'Vue / Svelte 里受控模式的 isDark 不更新？',
+    body: 'Vue 的 options 必须是响应式来源：用 reactive() 包装并以 watchEffect 同步外部状态，普通对象字面量是 setup 时的快照——这是最常见的接入错误。Svelte 版 isDark 可传布尔或 Readable<boolean> store：要随外部状态变化自动更新 $isDark，直接传 store（如 writable(false) 或外部主题库的 store）。',
+  },
+  {
+    version: '05',
+    kind: 'minor' as const,
+    summary: 'Firefox 下没有动画？',
+    body: 'Firefox 144+ 支持完整动画（本库已在 Firefox 155 实测：各动画类型全部推进，收起/扩散方向的蒙版半径逐帧插值）。更低版本自动降级为直接切换，状态照常正确。',
+  },
+]
 
 /* ---------------------------------------------------------------- footer -- */
 
 export const footer = {
   line: 'MIT 许可。拿去用,改坏了不赔。',
+  // Discussions 入口在社区卡已有,页脚不重复;横排一行铺满中列
   community: [
     { label: '仓库', href: REPO_URL },
     { label: 'Issues', href: ISSUES_URL },
-    { label: 'Discussions', href: DISCUSSIONS_URL },
     { label: 'npm', href: NPM_URL },
   ],
   note: `★ ${site.stars} · baiwumm 在发版间隙维护。`,
   bottom: `© ${new Date().getFullYear()} baiwumm · MIT License`,
-  credit: {
-    label: '视觉模板 open-source-project-homepage',
-    href: 'https://vibefather.ai/t/open-source-project-homepage',
-  },
 }

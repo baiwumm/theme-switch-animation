@@ -1,8 +1,8 @@
 import { Check } from 'lucide-react'
-
 import { CodePanel } from '@/components/landing/code-panel'
 import { InstallStrip } from '@/components/landing/install-strip'
 import { Reveal } from '@/components/landing/reveal'
+import { GithubIcon } from '@/components/ui/brand-icons'
 import { hero, quickPoints } from '@/constants/content'
 
 /**
@@ -45,6 +45,7 @@ export function HeroSection() {
                 target="_blank"
                 rel="noreferrer"
               >
+                <GithubIcon className="size-4" />
                 {hero.secondary.label}
               </a>
             </div>

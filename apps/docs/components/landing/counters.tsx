@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useInView, useReducedMotion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
 
 import { counters } from '@/constants/content'
-import { useInViewOnce } from '@/lib/use-in-view-once'
 
 function Counter({
   value,
@@ -14,13 +14,15 @@ function Counter({
   suffix: string
   caption: string
 }) {
-  const { ref, inView } = useInViewOnce<HTMLDivElement>(0.5)
+  const ref = useRef<HTMLDivElement>(null)
+  const inView = useInView(ref, { once: true, amount: 0.5 })
+  const reduce = useReducedMotion()
   const decimals = Number.isInteger(value) ? 0 : 1
-  const [display, setDisplay] = useState(0)
+  const [display, setDisplay] = useState(reduce ? value : 0)
 
   useEffect(() => {
     if (!inView) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reduce) {
       setDisplay(value)
       return
     }
@@ -36,7 +38,7 @@ function Counter({
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [inView, value])
+  }, [inView, reduce, value])
 
   return (
     <div className="counter" ref={ref}>

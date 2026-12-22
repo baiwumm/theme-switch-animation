@@ -1,16 +1,16 @@
 'use client'
 
-import { Button } from '@heroui/react'
 import { Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { BrandGlyph, StarGlyph } from '@/components/landing/brand-glyph'
+import { StarGlyph } from '@/components/landing/star-glyph'
 import { ThemeToggle } from '@/components/theme/theme-toggle'
-import { GithubIcon, NpmIcon } from '@/components/ui/brand-icons'
+import { NpmIcon } from '@/components/ui/brand-icons'
+import { StarCount } from '@/components/ui/star-count'
 import { nav, site } from '@/constants/content'
-import { NPM_URL, REPO_URL } from '@/constants/site'
+import { NPM_URL } from '@/constants/site'
 
-/** 吸顶导航:brand + 锚点 + star 实时数 + 主题切换(本库驱动) + GitHub/npm + CTA + 移动端面板 */
+/** 吸顶导航:项目 Logo + 锚点 + star 实时数 + 主题切换(本库驱动) + npm + CTA + 移动端面板 */
 export function Header() {
   const [open, setOpen] = useState(false)
 
@@ -27,7 +27,19 @@ export function Header() {
     <header className="site-header" id="top">
       <div className="container-page header-inner">
         <a className="brand" href="#top" aria-label={`${site.name},回到顶部`}>
-          <BrandGlyph />
+          {/* 项目 Logo:亮暗双图靠 CSS 切换(不定制样式) */}
+          {/* biome-ignore lint/performance/noImgElement: 装饰性 logo(alt=""),明暗双图靠 CSS 切换,不值得上 next/image */}
+          <img
+            src="/logo-light.svg"
+            alt=""
+            className="size-7 shrink-0 rounded-lg dark:hidden"
+          />
+          {/* biome-ignore lint/performance/noImgElement: 同上,暗色档 logo */}
+          <img
+            src="/logo-dark.svg"
+            alt=""
+            className="hidden size-7 shrink-0 rounded-lg dark:block"
+          />
           <span>{site.name}</span>
         </a>
 
@@ -40,34 +52,20 @@ export function Header() {
         </nav>
 
         <div className="header-actions">
-          <span className="chip star-chip" title="GitHub stars 实时数">
+          <span className="chip star-chip" title="GitHub stars">
             <StarGlyph />
-            {site.stars}
+            <StarCount />
           </span>
-          <Button
-            isIconOnly
-            aria-label="GitHub 仓库"
-            size="sm"
-            variant="outline"
-            className="hidden sm:inline-flex"
-            onPress={() =>
-              window.open(REPO_URL, '_blank', 'noopener,noreferrer')
-            }
-          >
-            <GithubIcon className="size-4" />
-          </Button>
-          <Button
-            isIconOnly
+          <button
+            type="button"
+            className="icon-btn hidden md:inline-flex"
             aria-label="npm 包页面"
-            size="sm"
-            variant="outline"
-            className="hidden md:inline-flex"
-            onPress={() =>
+            onClick={() =>
               window.open(NPM_URL, '_blank', 'noopener,noreferrer')
             }
           >
             <NpmIcon className="size-4" />
-          </Button>
+          </button>
           <ThemeToggle />
           <a
             className="btn btn-primary btn-sm hidden lg:inline-flex"
