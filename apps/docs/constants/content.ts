@@ -19,12 +19,7 @@ export type CodeLine = {
 }
 
 export type FeatureIcon =
-  | 'braces'
-  | 'sparkles'
-  | 'plug-zap'
-  | 'link'
-  | 'shield'
-  | 'sliders'
+  'braces' | 'sparkles' | 'plug-zap' | 'link' | 'shield' | 'sliders'
 
 /* ---------------------------------------------------------------- helpers -- */
 

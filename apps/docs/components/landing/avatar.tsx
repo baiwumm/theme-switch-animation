@@ -11,6 +11,7 @@ export function Avatar({ initials, name, role, avatar }: Props) {
     <div
       className="avatar"
       role="img"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: tooltip 靠键盘 focus 显形,可聚焦是刻意的
       tabIndex={0}
       aria-label={`${name},${role}`}
     >
