@@ -75,8 +75,9 @@ jobs:
           pnpm -C playgrounds/nuxt typecheck
 
   # 真实浏览器证据（P1-03）。判定层已由 `scripts/**/*.test.mjs` 单测覆盖，这里只保证判据
-  # 在真实引擎里仍然成立：CIRCLE_BLUR 末帧像素（必须整屏 minAlpha === 1）与两个独立 Page
-  # 之间的原生 storage 同步。Playwright 固定版本装在 runner 临时目录，不受本机浏览器差异影响。
+  # 在真实引擎里仍然成立：CIRCLE_BLUR 末帧像素（必须整屏 minAlpha === 1）、两个独立 Page
+  # 之间的原生 storage 同步、受控模式纯 data-theme 暗→亮的等待/跳过（P2-01）。
+  # Playwright 固定版本装在 runner 临时目录，不受本机浏览器差异影响。
   browser-evidence:
     name: browser evidence (chromium)
     runs-on: ubuntu-latest
@@ -99,7 +100,7 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # 两个证据脚本都从 PW_DIR/node_modules/playwright 导入，且要真实浏览器本体；
+      # 三个证据脚本都从 PW_DIR/node_modules/playwright 导入，且要真实浏览器本体；
       # 只有 chromium 走默认 download 分支时才能拿到（channel=chrome 需 runner 预装 Chrome）。
       - name: Install Playwright Chromium
         run: |
@@ -112,6 +113,9 @@ jobs:
 
       - name: 跨标签页同步（两个独立 Page）
         run: pnpm verify:cross-tab -- --engine=chromium
+
+      - name: 受控模式纯 data-theme 暗→亮（真实浏览器）
+        run: node scripts/verify-controlled-attribute.mjs --engine=chromium
 
       - name: Upload evidence
         if: always()
