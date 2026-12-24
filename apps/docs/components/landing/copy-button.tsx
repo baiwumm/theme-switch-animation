@@ -8,7 +8,11 @@ type Props = {
   label?: string
 }
 
-/** 复制按钮:剪贴板不可用时回落 execCommand;成功态 1.4s 后复位 */
+/**
+ * 复制按钮:剪贴板不可用时回落 execCommand。
+ * execCommand 返回布尔值——false 表示浏览器实际没写入（CSP、只读文档、权限拒绝），
+ * 此时不能显示"已复制"；两条路径都失败就保持原样，让用户重试。
+ */
 export function CopyButton({ text, label = '复制' }: Props) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -18,8 +22,10 @@ export function CopyButton({ text, label = '复制' }: Props) {
   }, [])
 
   async function copy() {
+    let ok = false
     try {
       await navigator.clipboard.writeText(text)
+      ok = true
     } catch {
       const area = document.createElement('textarea')
       area.value = text
@@ -29,11 +35,14 @@ export function CopyButton({ text, label = '复制' }: Props) {
       document.body.appendChild(area)
       area.select()
       try {
-        document.execCommand('copy')
+        ok = document.execCommand('copy')
+      } catch {
+        ok = false
       } finally {
         document.body.removeChild(area)
       }
     }
+    if (!ok) return
     setCopied(true)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setCopied(false), 1400)
