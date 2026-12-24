@@ -376,10 +376,11 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ### v1.31（未发版，2026-12-24 审计修复分支 P2）
 
-> 承接 v1.30：P2 按修复计划 §3 分批推进；本版只落 P2-03 全部与 P2-04 的复制按钮回退项，字体许可 / 分片与实机验收另批。
+> 承接 v1.30：P2 按修复计划 §3 分批推进。
 
 1. **P2-03 CSP 与供应链固定**：`injectAnimationStyle` 增加 `nonce` 参数、新增 `resolveStyleNonce(doc)`（读 `script[nonce]` / `style[nonce]` 的 property 与 attribute，空串视为无凭据），`runThemeTransition` 注入前自动沿用——基于 nonce 的严格策略零配置可用；测试覆盖「带 nonce 写入 `<style>`」「无凭据不写空属性」「空 nonce 回落 `undefined`」。文档面：中英 README 新增 CSP 节（`style-src 'unsafe-inline'` 或 nonce、`img-src data:`、两类拦截各自的表现），requirements §7 同步。`.github/workflows/*.yml` 的 `uses:` 全部固定到 40 位 commit SHA（`actions/checkout` v7 `3d3c42e…`、`setup-node` v7 `8fccf15…`、`pnpm/action-setup` v6 `73e4699…`、`upload-artifact` v4 `ea165f8…`），`release.yml` 的 npm 由 `^11.5.1` 固定为 `11.21.3`（Trusted Publishing 的 OIDC 行为随小版本变化）。理由：此前内联 `<style>` 在严格 CSP 下会被静默丢弃、表现为「点击无动画」，而 workflow 与 npm 用浮动版本等于把发布链路交给上游漂移。
 2. **P2-04 复制按钮回退**：`CopyButton` 的 `execCommand('copy')` 返回布尔值此前被忽略——浏览器实际未写入（CSP / 只读文档 / 权限拒绝）时仍显示「已复制」。改为两条路径只有真正成功才置成功态，`execCommand` 抛错也按失败处理，失败保持原样让用户重试；`aria-live` 与 1.4s 复位不变。
+3. **P2-04 字体许可**：Maple Mono 的 OFL-1.1 原文随字体发布到 `apps/docs/public/fonts/OFL.txt`（静态导出会带进 `apps/docs/out/fonts/`，之前只署名、不带许可文本，属合规缺口）。字体仍是单文件 1.77MB 子集（GB2312 + ASCII + 常用标点），分片/子集化按「先量 LCP 与 transferSize 再改」登记在 `docs/next-steps.md` §3，不先删 preload 了事。
 
 ### v1.30（未发版，2026-12-24 审计修复分支 P1）
 

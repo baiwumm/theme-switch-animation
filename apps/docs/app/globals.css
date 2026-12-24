@@ -6,6 +6,7 @@
  * Maple Mono CN —— 自托管子集字体（与 better-admin / token-usage 端同源同命名）
  *
  * 来源：Maple Mono（开源，OFL-1.1，https://github.com/subframe7536/maple-font v7.9）
+ * 许可原文随字体一起发布：/fonts/OFL.txt（public 目录，静态导出会带进 out/）。
  * 子集：GB2312 常用汉字全集 + ASCII + 常见中文标点（woff2 ≈ 1.7MB）。
  * unicode-range 之外的生僻字自然回退系统字体，不产生额外加载。
  */
