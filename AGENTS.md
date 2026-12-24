@@ -82,6 +82,10 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 - **发版 commit 放进聚合分支、与内容批同一次合并**：`package.json` 在 `deploy-docs.yml` 的路径
   过滤里，单独为发版开 PR 再合一次 = 多镜像一次 `docs-release`、多一次文档站构建。
 - workflow 会校验：tag 在 origin/main 上、`package.json` version 与 tag 一致、`.changeset/` 无未消费条目。
+- **PR 门禁**（2026-12-24 起）：`ci.yml` 的 `changeset coverage` job 要求用户可见改动带待消费
+  changeset；只改文档 / CI / 试验场 / 脚本 / 工程配置自动豁免，发版 PR 与仅依赖升级的 PR 打
+  `changeset:skip` 标签（理由写进 PR 描述）。`changeset status` 零条目时也 exit 0，门禁主体是
+  `scripts/check-changeset-coverage.mjs` 的「可见改动 vs 条目数」判定。
 - 发版后 npm 侧有约 2.5 分钟 packument 延迟，干净安装验版本要加 `--prefer-online`。
 
 ## docs/ 约定（2026-09-24 定）

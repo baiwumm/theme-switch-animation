@@ -347,8 +347,15 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
     - **SSR**：SvelteKit SSR（或 `svelte/server` render）下无 hydration 报错、服务端无 `localStorage` / `document` 访问。
     - **单测**：平移 Vue 版 15 个用例（初始恢复 / 降级 / 转场时序 / 15 类型 keyframes / 连点 / 可配置 / 多实例 / 受控 / 契约不完整告警 / `finished`）+ SSR 测试；TS strict 通过。
     - **受控模式**：`isDark` 同时支持布尔（懒读 options）与 `Readable<boolean>` store；`onChange` 与 DOM 同步协议复用 core 的 `waitForThemeSync`。
+13. **changeset 完整性（v1.30，P1-01）**：PR 含用户可见改动（触碰 npm 产物：`packages/**`、根 `package.json`、`README.md`、`tsup.config.ts` 等）时，`.changeset/` 必须有待消费条目；只改文档 / CI / 试验场 / 验证脚本 / 工程配置时自动跳过。发版 PR（`changeset version` 已消费条目）与仅依赖升级的 PR 用 `changeset:skip` 标签豁免，理由写进 PR 描述。门禁脚本先判「可见改动 vs 条目数」，再跑 `changeset status` 校验条目可解析——`changeset status` 在零条目时也 exit 0，不能单独当门禁。
 
 ## 10. 修订记录
+
+### v1.30（未发版，2026-12-24 审计修复分支 P1）
+
+> 承接 v1.29：本轮 P1 在 `fix/audit-2026-12-22-p1` 分支逐项提交，按修复计划 §2 顺序；历史审计报告与修复计划归档不改写。
+
+1. **P1-01 changeset 完整性**：新增 `scripts/check-changeset-coverage.mjs` 与 `ci.yml` 的 `changeset coverage` job（仅 PR 触发）。changesets v3.2.0 实测：零待消费条目时 `changeset status` 输出空 `Packages to be bumped:` 且 exit 0，所以门禁主体是「可见改动 vs `.changeset/*.md` 条目数」，CLI 只负责校验条目可解析；豁免面按「不进 npm tarball」划（`docs/`、`.github/`、`apps/docs/`、`playgrounds/`、`scripts/`、`assets/` 与工程配置），发版 PR / 依赖升级 PR 以 `changeset:skip` 标签豁免。为 `ba1c499` 补 `patch` changeset（`MaskGeometry` / `QrGridMaskSpec` 公开 re-export，类型面，运行时字节不变）。文档面：`.changeset/README.md` 与 `release.yml` 头注释把「直推 main」改为「发版 commit 走 PR 合进 main → 合并后在 main 顶端打轻量 tag」，并去掉写死的 `@changesets/cli@3.0.2`（版本以 lockfile 为准）。验证：无 changeset 的有代码探针分支 exit 1 并列出可见文件；docs-only 探针 exit 0 跳过；本分支 4 条既有 + 1 条新增条目通过。
 
 ### v1.29（未发版，2026-12-22 审计修复分支）
 

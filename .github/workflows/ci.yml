@@ -73,3 +73,38 @@ jobs:
           pnpm -C playgrounds/svelte typecheck
           pnpm -C playgrounds/next typecheck
           pnpm -C playgrounds/nuxt typecheck
+
+  # changesets 完整性门禁（P1-01）。`changeset status` 在零待消费条目时也 exit 0（实测 v3.2.0），
+  # 所以门禁主体是 scripts/check-changeset-coverage.mjs：先判「可见改动 vs 待消费条目」，
+  # 再让 CLI 校验条目可解析。只在 PR 上跑——main 推送后的发版流程由 release.yml 兜底。
+  changeset-coverage:
+    name: changeset coverage
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # 脚本要 diff <base>...HEAD 与 --since=<base>，都依赖 merge-base；浅克隆拿不到。
+      - name: Fetch base branch
+        run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        # 版本取自 package.json 的 packageManager 字段
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check changeset coverage
+        env:
+          # 发版 PR / 仅依赖升级的 PR 用 `changeset:skip` 标签豁免，理由写进 PR 描述
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/check-changeset-coverage.mjs --base "origin/${{ github.base_ref }}"
