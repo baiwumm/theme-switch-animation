@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout the triggering main commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # 强推镜像需要完整历史才能让 GITHUB_TOKEN 走 fast path 之外的路径也稳定
           fetch-depth: 0
