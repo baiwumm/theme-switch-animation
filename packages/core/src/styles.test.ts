@@ -20,6 +20,7 @@ import {
   getAnimationName,
   injectAnimationStyle,
   removeAnimationStyle,
+  resolveStyleNonce,
 } from './styles'
 import { REVEAL_VAR, THEME_ANIMATION_STYLE_ID, ThemeAnimationDirection, ThemeAnimationType } from './types'
 
@@ -343,5 +344,39 @@ describe('injectAnimationStyle / removeAnimationStyle（样式生命周期）', 
     removeAnimationStyle(document)
     expect(query()).toHaveLength(0)
     expect(() => removeAnimationStyle(document)).not.toThrow()
+  })
+
+  it('传入 nonce 时写进 <style>（严格 CSP 下内联样式才被接受）', () => {
+    const style = injectAnimationStyle(document, '/* n */', 'abc123')
+    expect(style.nonce).toBe('abc123')
+    expect(style.getAttribute('nonce')).toBe('abc123')
+  })
+
+  it('不传 nonce 时不写属性，避免空 nonce 让 CSP 报错', () => {
+    const style = injectAnimationStyle(document, '/* n */')
+    expect(style.hasAttribute('nonce')).toBe(false)
+  })
+
+  it('resolveStyleNonce 沿用页面已有凭据；没有就返回 undefined', () => {
+    expect(resolveStyleNonce(document)).toBeUndefined()
+    const script = document.createElement('script')
+    script.setAttribute('nonce', 'from-server')
+    document.head.appendChild(script)
+    try {
+      expect(resolveStyleNonce(document)).toBe('from-server')
+    } finally {
+      script.remove()
+    }
+  })
+
+  it('resolveStyleNonce 忽略空 nonce', () => {
+    const script = document.createElement('script')
+    script.setAttribute('nonce', '')
+    document.head.appendChild(script)
+    try {
+      expect(resolveStyleNonce(document)).toBeUndefined()
+    } finally {
+      script.remove()
+    }
   })
 })

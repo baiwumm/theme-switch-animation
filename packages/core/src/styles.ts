@@ -249,11 +249,26 @@ export function removeAnimationStyle(doc: Document): void {
  * 注入动画样式。固定 id，注入前先移除旧节点，防止快速连点叠加多份样式
  * （全量匹配 `<style>`，同上防撞名）。
  */
-export function injectAnimationStyle(doc: Document, css: string): HTMLStyleElement {
+export function injectAnimationStyle(doc: Document, css: string, nonce?: string): HTMLStyleElement {
   removeAnimationStyle(doc)
   const style = doc.createElement('style')
   style.id = THEME_ANIMATION_STYLE_ID
   style.textContent = css
+  // 严格 CSP（无 'unsafe-inline'）下，内联 <style> 只有带可信 nonce 才被接受。这里沿用
+  // 页面已有凭据而不是要求新增配置：nonce 无法从外部"猜"出来，能拿到的只有 DOM 上已经
+  // 落地的那份（框架 SSR / bundler 注入的 script 或 style 都带 nonce 属性）。
+  if (nonce) style.nonce = nonce
   ;(doc.head ?? doc.documentElement).appendChild(style)
   return style
+}
+
+/**
+ * 尝试沿用页面已有的 CSP nonce；拿不到返回 undefined（调用方退回 'unsafe-inline' 口径）。
+ * 同时读 property 与属性：部分测试环境（jsdom）只实现了 attribute，真实浏览器两者同步。
+ */
+export function resolveStyleNonce(doc: Document): string | undefined {
+  const node = doc.querySelector<HTMLElement>('script[nonce], style[nonce]')
+  if (!node) return undefined
+  const value = node.nonce || node.getAttribute('nonce') || ''
+  return value.length > 0 ? value : undefined
 }
