@@ -41,6 +41,15 @@ export default defineConfig({
           setupFiles: ['./vitest.setup.ts'],
         },
       },
+      {
+        // P1-03：验证据本（scripts/）的判定层与接线都要能回归。这里只跑纯逻辑——
+        // lib/ 下的判定函数 + 假 page 库驱动的跨标签场景；真实浏览器只在 `pnpm verify:*` 里跑。
+        test: {
+          name: 'scripts',
+          include: ['scripts/**/*.test.mjs'],
+          environment: 'node',
+        },
+      },
     ],
   },
 })
