@@ -7,18 +7,78 @@
  *
  * 来源：Maple Mono（开源，OFL-1.1，https://github.com/subframe7536/maple-font v7.9）
  * 许可原文随字体一起发布：/fonts/OFL.txt（public 目录，静态导出会带进 out/）。
- * 子集：GB2312 常用汉字全集 + ASCII + 常见中文标点（woff2 ≈ 1.7MB）。
- * unicode-range 之外的生僻字自然回退系统字体，不产生额外加载。
+ * 子集（2026-12-24 先量后改）：从上游 6893 字形再按本站实际用字裁剪为 547 字形
+ * （out 全部导出 HTML + _next JS 里出现的字符 + 原字体自带的 ASCII / 拉丁符号 / 中文标点），
+ * woff2 1,772,496 → 110,380 字节。实测旧单体 1.77MB 在受限网络下 17s 到达并在首屏绘制后
+ * 换字（FOUT）；即使缩到 110KB，受限网络下 swap 也会在 FCP 之后换字（2–3s 才到），故改用 optional：
+ * 块期（100ms）内到达（本机 / 缓存命中）首屏即用 Maple，慢网首次访问直接定格系统字体、不换字、不抖动。
+ * 不再 preload：实测 110KB 子集下 preload 仍与首屏 JS/CSS 争带宽，3G 限速 LCP 反升约 6–8%；
+ * 去掉后四档中位 LCP 全部低于基线。详见 requirements §10 2026-12-24 字体分片决策。
+ * unicode-range 与子集实际字形逐字一致：范围外的新字/生僻字自然回退系统字体，不产生额外加载。
+ * 若站点新增文案用到范围外汉字，按同一口径重新生成子集并同步这里与下一行 unicode-range。
  */
 @font-face {
   font-family: "Maple Mono CN";
   src: url("/fonts/maple-mono-cn-regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  font-display: optional;
   unicode-range:
     U+0020-007E, U+00B1, U+00B7, U+00D7, U+00F7, U+2014, U+2018-2019,
-    U+201C-201D, U+2026, U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+    U+201C-201D, U+2026, U+2219, U+3001-3002, U+3008-3011,
+    U+3014-3015, U+4E00, U+4E09-4E0B, U+4E0D-4E0E, U+4E24,
+    U+4E2A, U+4E3A-4E3B, U+4E48, U+4E5F, U+4E86, U+4E8B, U+4E94,
+    U+4EBA, U+4ECE, U+4ED3, U+4EE3-4EE5, U+4EF6, U+4EFB, U+4EFD,
+    U+4F1A, U+4F20, U+4F46, U+4F4D-4F4E, U+4F55, U+4F5C, U+4F8B,
+    U+4F9B, U+4F9D, U+4FA7, U+4FBF, U+4FDD, U+503C, U+50CF, U+5149,
+    U+5151, U+5165, U+5168, U+516C-516D, U+5171, U+5173, U+5176,
+    U+5185, U+518C-518D, U+5199, U+51CF, U+51E0, U+51FA-51FB,
+    U+51FD, U+5206-5207, U+5230, U+5236, U+524D, U+526A, U+529E-52A0,
+    U+52A8, U+5300, U+5305, U+5316, U+533A, U+5341, U+534A, U+5355,
+    U+5360-5361, U+5373, U+539F, U+53BB, U+53C2, U+53CB-53CD,
+    U+53D1, U+53D7-53D8, U+53E3, U+53EA, U+53EF, U+53F3, U+53F6-53F7,
+    U+5404, U+5408, U+540C-540E, U+5411, U+5417, U+542F, U+547D,
+    U+54CD, U+5668, U+56DE, U+56FE, U+5706, U+5728, U+5730, U+573A,
+    U+5747, U+574F, U+5757, U+578B, U+5883, U+58F0, U+5904, U+5907,
+    U+590D, U+5916, U+591A, U+5931, U+5957, U+597D, U+5982, U+59CB,
+    U+59FF, U+5B50, U+5B57, U+5B83, U+5B89, U+5B8C, U+5B9E, U+5BB6,
+    U+5BBD, U+5BDF, U+5BF9, U+5BFC, U+5C11, U+5C14, U+5C16, U+5C31,
+    U+5C40, U+5C42, U+5DF2, U+5E03, U+5E16, U+5E26-5E27, U+5E38,
+    U+5E55, U+5E76, U+5E93-5E94, U+5EFA, U+5F00, U+5F0F, U+5F15,
+    U+5F20, U+5F53, U+5F62, U+5F80, U+5F84-5F85, U+5FAA, U+5FC3,
+    U+5FC5, U+5FEB, U+6001, U+600E, U+6027-6028, U+60F3, U+610F,
+    U+611F, U+6210, U+6216, U+622A, U+6240, U+6247, U+624B, U+624D,
+    U+6253, U+6269, U+626B, U+6298, U+62A4, U+62B1, U+62C5, U+62FF,
+    U+6301-6302, U+6307, U+6309, U+6362, U+63A5, U+63A7-63A8,
+    U+63CF-63D0, U+63D2, U+63ED, U+64AD, U+64CE, U+652F, U+6536,
+    U+6539, U+653E, U+6548, U+6563, U+6570, U+6574, U+6587, U+65B0,
+    U+65B9, U+65CB, U+65E0, U+65E7, U+65F6, U+660E, U+661F, U+662F,
+    U+666E-666F, U+6697, U+66F4, U+6700, U+6709, U+671D, U+672A,
+    U+672C, U+673A, U+675F, U+6765, U+677F, U+679C, U+67B6, U+6807,
+    U+6837-6838, U+683C, U+6846, U+6863, U+6865, U+6A21, U+6B21-6B22,
+    U+6B63, U+6B65, U+6BD4, U+6C34, U+6C38, U+6C42, U+6CA1, U+6CD5,
+    U+6CE2, U+6CE8, U+6D4B, U+6D4F, U+6D9F, U+6E90, U+6EF4, U+6F14,
+    U+6F2A, U+70B9, U+7167, U+7247-7248, U+7279, U+72B6, U+72EC,
+    U+73A9, U+73AF-73B0, U+7406, U+751F, U+7528, U+753B, U+7559,
+    U+767E, U+7684, U+76D6, U+76EE, U+76F4, U+771F, U+77E9, U+7801,
+    U+786C, U+786E, U+78B0, U+793A, U+793E, U+79CD, U+79D2, U+79FB,
+    U+7A0B, U+7A7A, U+7A97, U+7ACB, U+7AEF, U+7B49, U+7B7E, U+7BA1,
+    U+7C7B, U+7CA4, U+7CCA, U+7CFB, U+7D20, U+7EA7, U+7EBF, U+7EC4,
+    U+7ECF, U+7ED9, U+7EDF, U+7EF4, U+7F13, U+7F18, U+7F51, U+7F6E,
+    U+8005, U+80CC, U+80FD, U+811A, U+81EA, U+8272, U+83DC, U+83F1,
+    U+8425, U+843D, U+8499, U+884C, U+8868, U+88AB, U+88C5, U+8981,
+    U+89C1-89C2, U+89C6, U+89C8, U+89D2, U+8BA4, U+8BA9, U+8BB8,
+    U+8BC6, U+8BD5, U+8BED, U+8BEF, U+8BF7, U+8C03, U+8C61, U+8D1F,
+    U+8D25, U+8D34, U+8D54, U+8D56, U+8D70, U+8D77, U+8D85, U+8DDD,
+    U+8DE8, U+8DF3, U+8F6C, U+8F74, U+8FB9, U+8FC7, U+8FCE, U+8FD0,
+    U+8FD9, U+8FDB-8FDC, U+9002, U+900F-9010, U+901A-901B,
+    U+901F, U+904D, U+90E8, U+90FD, U+914D, U+91CC, U+91CF, U+949F,
+    U+94AE, U+9500, U+9519, U+955C, U+95E8, U+95ED-95EE, U+95F4,
+    U+9645, U+964D, U+9664, U+968F, U+9699, U+96F6, U+9700, U+975E,
+    U+9762, U+9875-9876, U+9879, U+987B, U+9898, U+989D, U+9988,
+    U+9A71, U+9A8C, U+9C9C, U+9ED8, U+57FA, U+4E8E, U+4E2D, U+7F1D,
+    U+94FE, U+5B58, U+8FD4, U+9996, U+FF01, U+FF08-FF09, U+FF0C,
+    U+FF1A-FF1B, U+FF1F, U+FF5E, U+FFE5;
 }
 
 /*
