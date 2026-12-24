@@ -1,4 +1,4 @@
-import { onMount, tick } from 'svelte'
+import { afterUpdate, onMount, tick } from 'svelte'
 import type { Action } from 'svelte/action'
 import { get, readonly, writable } from 'svelte/store'
 import type { Readable } from 'svelte/store'
@@ -34,8 +34,9 @@ export type CreateThemeAnimationOptions = Omit<ThemeAnimationOptions, 'isDark'> 
    * 受控模式：外部暗色状态。与 `onChange` 同时提供才进入受控模式。
    *
    * Svelte 版额外接受 `Readable<boolean>` store——外部状态变化时 `$isDark` 自动跟随。
-   * 传布尔值时按懒读 options 取最新值（getter 对象 / 可变 options 对象 / Svelte 5 `$props()`
-   * 对象均可；普通对象字面量按创建时的快照工作，与 Vue 版注意点同构）。
+   * 受控模式下返回值 `$isDark` **始终由外部源派生**：点击只调用 `onChange`，不乐观改写返回值；
+   * 传布尔值时支持可变 options 对象 / `$props()` / getter 对象的字段更新以及 store↔boolean 动态换绑
+   * （字段变更立即跟踪，另以组件更新与低频兜底轮询覆盖代理对象）。
    */
   isDark?: boolean | Readable<boolean>
 }
@@ -94,10 +95,10 @@ function toAnimationOptions(options: CreateThemeAnimationOptions): ThemeAnimatio
  * （含其它标签页经 storage 事件）。
  *
  * **受控模式**（`isDark` + `onChange` 同时提供）：库不碰 localStorage、不自行改 class——
- * 转场回调内调用 `onChange(next)` 并等待外部系统真实改写 DOM（class 翻转或 data-* 变化，
+ * 转场回调内调用 `onChange(next)` 并等待外部系统真实改写 DOM（class 与已知主题属性无冲突地到达目标，
  * 300ms 超时兜底）后再让浏览器截图。超时未同步时跳过动画直切（SKIP_TRANSITION），
- * 不播放"旧→旧"的空转动画。`isDark` 可传 `Readable<boolean>` store 让 `$isDark` 跟随外部状态，
- * 或传布尔（按懒读 options 取最新值）。
+ * 不播放"旧→旧"的空转动画。`isDark` 传 `Readable<boolean>` store 时 `$isDark` 订阅外部 store，传布尔时跟踪外部字段值——
+ * 两种形态下 `$isDark` 都由外部事实源派生，点击不做乐观覆盖。
  *
  * **Svelte 转场路线**：`startViewTransition` 回调为 `async () => { …; await tick() }`——
  * 浏览器等 Svelte 的 DOM 更新完成后才对新状态截图。渲染阶段不触碰 `window` / `document` /
@@ -112,8 +113,8 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
 ): CreateThemeAnimationResult<T> {
   const mode = resolveMode(options)
 
-  // isDark 统一走内部 writable：非受控由 observeThemeClass 镜像 html class；受控时 store / 布尔
-  // 都归一到同一出口，模板里 $isDark 在两种模式下写法一致。对外只暴露 Readable（readonly）。
+  // isDark 统一走内部 writable：非受控由 observeThemeClass 镜像 html class；受控只从外部源
+  // （options.isDark 布尔或 Readable store）同步，点击永不调用 set(next) 乐观覆盖。对外只暴露 readonly。
   const isDark = writable(mode === 'controlled' ? readIsDarkOption(options) : false)
   // finished 用 store：每次切换替换值，消费方 `$finished` / get() 拿最新一轮
   const finished = writable<Promise<void>>(Promise.resolve())
@@ -124,8 +125,16 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
     )
   }
 
+  let mounted = false
+  let syncing = false
   let stopObserving: (() => void) | undefined
   let unsubscribeExternal: (() => void) | undefined
+  let subscribedStore: Readable<boolean> | undefined
+  let externalStoreValue = false
+  let pollTimer: ReturnType<typeof setInterval> | undefined
+  /** `isDark` 的属性拦截是否装上：装上后普通赋值即走 setter，不再需要轮询兜底 */
+  let tracksIsDark = false
+  const restoreProperties: Array<() => void> = []
 
   let triggerEl: T | null = null
   const trigger: Action<T> = (node) => {
@@ -137,32 +146,169 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
     }
   }
 
+  function stopClassObserver(): void {
+    stopObserving?.()
+    stopObserving = undefined
+  }
+
+  function unsubscribeStore(): void {
+    unsubscribeExternal?.()
+    unsubscribeExternal = undefined
+    subscribedStore = undefined
+  }
+
+  /**
+   * 兜底轮询只在"拦不住"的受控源上启用（只读 getter 如 `$props()`/纯 getter、冻结对象、
+   * Proxy trap 回滚）：这些场景外部换值不经过 setter，只能靠 afterUpdate + 轮询收敛。
+   * 普通可变对象的赋值已由 setter 立即同步，非受控由 class 观察器覆盖——两者都不空转 50ms 定时器。
+   */
+  function ensurePoll(): void {
+    const needed = mounted && !tracksIsDark && resolveMode(options) === 'controlled'
+    if (needed && pollTimer === undefined) {
+      pollTimer = setInterval(syncFromExternal, 50)
+    } else if (!needed && pollTimer !== undefined) {
+      clearInterval(pollTimer)
+      pollTimer = undefined
+    }
+  }
+
+  /**
+   * 把订阅关系与返回值对齐到当前模式与受控源（幂等、可重入保护）：
+   * - 非受控（含契约不完整回落）：确保只挂一份 observeThemeClass，并退订外部 store；返回值镜像 `<html>` class；
+   * - 受控 + store：确保只订阅当前这份 store（换 store 先退旧的）；返回值镜像 store 最新值；
+   * - 受控 + boolean：退订外部 store、停 class 观察器；返回值取当前外部 `options.isDark`。
+   */
+  function syncFromExternal(): void {
+    if (!mounted || syncing) return
+    ensurePoll()
+    syncing = true
+    try {
+      const currentMode = resolveMode(options)
+      if (currentMode !== 'controlled') {
+        unsubscribeStore()
+        if (!stopObserving) {
+          const className = resolveAnimationOptions(toAnimationOptions(options)).darkClassName
+          stopObserving = observeThemeClass(document, className, (dark) => {
+            isDark.set(dark)
+          })
+        } else {
+          const className = resolveAnimationOptions(toAnimationOptions(options)).darkClassName
+          isDark.set(hasThemeClass(document, className))
+        }
+        return
+      }
+
+      stopClassObserver()
+      const externalStore = isReadableStore(options.isDark) ? options.isDark : undefined
+      if (externalStore) {
+        if (subscribedStore !== externalStore) {
+          unsubscribeExternal?.()
+          unsubscribeExternal = undefined
+          subscribedStore = externalStore
+          unsubscribeExternal = externalStore.subscribe((dark) => {
+            externalStoreValue = dark
+            isDark.set(dark)
+          })
+        }
+        isDark.set(externalStoreValue)
+      } else {
+        unsubscribeStore()
+        isDark.set(typeof options.isDark === 'boolean' ? options.isDark : false)
+      }
+    } finally {
+      syncing = false
+    }
+  }
+
+  /**
+   * 普通可变对象（含字面量与 getter/setter 对象）的就地字段赋值拦截：
+   * 外部写 `options.isDark = ...`（含换成新 store）或 `options.onChange = ...` 时同步重建订阅与返回值。
+   * 只读 getter（如 Svelte 5 `$props()` / 纯 getter）交给 afterUpdate 与兜底轮询；卸载时恢复原描述符。
+   */
+  function installPropertyTracking(): void {
+    for (const key of ['isDark', 'onChange'] as const) {
+      try {
+        const desc = Object.getOwnPropertyDescriptor(options, key)
+        if (desc && !desc.configurable) continue
+        if (desc && desc.get && !desc.set) continue // 只读 getter：不可赋值，由 afterUpdate / 轮询覆盖
+        let backing: unknown = desc && 'value' in desc ? desc.value : undefined
+        const origGet = desc && 'get' in desc ? desc.get : undefined
+        const origSet = desc && 'set' in desc ? desc.set : undefined
+
+        Object.defineProperty(options, key, {
+          configurable: true,
+          enumerable: desc ? desc.enumerable : true,
+          get() {
+            return origGet ? origGet.call(options) : backing
+          },
+          set(value: unknown) {
+            if (origSet) origSet.call(options, value)
+            else backing = value
+            syncFromExternal()
+          },
+        })
+
+        // 防御 Proxy 的 defineProperty trap 未保留访问器描述符：校验失败立即回滚，改走轮询兜底
+        const check = Object.getOwnPropertyDescriptor(options, key)
+        if (!check || typeof check.get !== 'function') {
+          if (desc) Object.defineProperty(options, key, desc)
+          else delete (options as Record<string, unknown>)[key]
+          continue
+        }
+        restoreProperties.push(() => {
+          try {
+            if (desc && 'value' in desc) Object.defineProperty(options, key, { ...desc, value: backing })
+            else if (desc) Object.defineProperty(options, key, desc)
+            else delete (options as Record<string, unknown>)[key]
+          } catch {
+            // 调用方在生命周期内把属性改成了不可配置：放弃恢复，不影响其余清理
+          }
+        })
+        // 只有 isDark 的拦截能覆盖"赋值后立即同步"；onChange 拦截只是为了换回调。
+        if (key === 'isDark') tracksIsDark = true
+      } catch {
+        // 冻结 / 不可配置对象：跳过属性拦截，由 afterUpdate 与兜底轮询保证最终一致
+      }
+    }
+  }
+
   onMount(() => {
+    mounted = true
     const className = resolveAnimationOptions(toAnimationOptions(options)).darkClassName
     if (resolveMode(options) !== 'controlled') {
       const restored = syncThemeOnMount(document, className)
       if (restored !== null) isDark.set(restored)
-      // 非受控模式以 html class 为事实源（同页多实例 + 跨标签页 storage 同步）
-      stopObserving = observeThemeClass(document, className, (dark) => {
-        isDark.set(dark)
-      })
-    } else if (isReadableStore(options.isDark)) {
-      // 受控 + store：外部状态变化时镜像到 $isDark；卸载时退订
-      const external = options.isDark
-      unsubscribeExternal = external.subscribe((dark) => {
-        isDark.set(dark)
-      })
     }
+    installPropertyTracking()
+    syncFromExternal()
+    // 是否挂轮询由 ensurePoll 按"拦截是否装上 + 当前模式"决定（见其注释）：值未变时
+    // writable.set(同值布尔) 不触发订阅者，即便启用也只有读值开销；卸载即清理。
+    ensurePoll()
 
     return () => {
-      stopObserving?.()
-      stopObserving = undefined
-      unsubscribeExternal?.()
-      unsubscribeExternal = undefined
+      mounted = false
+      stopClassObserver()
+      unsubscribeStore()
+      if (pollTimer !== undefined) {
+        clearInterval(pollTimer)
+        pollTimer = undefined
+      }
+      for (const restore of restoreProperties.splice(0)) restore()
     }
   })
 
+  // 宿主组件每次更新后对齐一次（覆盖 $props() 响应式属性在父组件里换引用/换 store 的场景）。
+  // SSR 或服务端/组件外直接调用 createThemeAnimation 时没有组件实例，afterUpdate 会抛错——捕获跳过。
+  try {
+    afterUpdate(() => {
+      syncFromExternal()
+    })
+  } catch {
+    // 非组件上下文：跳过
+  }
+
   function toggleTheme(): void {
+    syncFromExternal()
     const current = options
     const resolved = resolveAnimationOptions(toAnimationOptions(current))
     const currentMode = resolveMode(current)
@@ -170,19 +316,18 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
     if (currentMode === 'controlled') {
       const next = !readIsDarkOption(current)
       const onChange = current.onChange!
-      // 动态从非受控补全为受控时停掉旧观察器（与 Vue 版 watch(mode) 同语义），
-      // 避免外部写入 class 后观察器把 isDark 拉回非受控镜像
-      stopObserving?.()
-      stopObserving = undefined
       // 受控模式方向感知以调用方声明的目标状态为准：外部系统可能写 data-theme 而非 class
       finished.set(runThemeTransition({
         trigger: triggerEl,
         options: resolved,
         nextIsDark: next,
         domUpdate: async () => {
+          // 只通知外部：不乐观改写 isDark、不改 class、不写 localStorage。
+          // onChange 抛错时直接抛出（界面保持外部真值；错误经 finished reject，库内已挂静默 catch）。
           onChange(next)
-          isDark.set(next)
-          // 等外部系统真实改写 DOM（class 翻转或 data-* 变化）后再截图；
+          // onChange 同步更新了外部源时立即跟随；onChange 空操作时这里读到的仍是外部原值，保持不变。
+          syncFromExternal()
+          // 等外部系统真实改写 DOM（class 与已知主题属性无冲突）后再截图；
           // 超时未同步 → SKIP_TRANSITION 跳过动画直切
           const synced = await waitForThemeSync({
             doc: document,
