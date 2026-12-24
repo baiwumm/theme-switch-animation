@@ -32,7 +32,7 @@
 - 🔀 **跨框架**：React 18+、Vue 3+、Svelte 4+（含 SvelteKit）、Next.js（App Router）、Nuxt 3+
 - 🎨 **动画类型分族**：圆形扩散（含边缘模糊变体）、几何形状扩散、条带与格子（由 `direction` 控制四方向）、中线对开（`direction` 控开合轴）、环带前缘（由 `waveWidth` 控制波长）、角度扫开（由 `bladeCount` 控制扇叶数）；其中 11 个类型支持 `reverse` 改为反向揭开。完整清单与逐个的观感说明见下方「🎬 动画类型」表
 - 🔌 **受控模式**：不独占主题状态管理，`next-themes`、`@nuxtjs/color-mode` 等外部主题系统可直接接入（Svelte 版 `isDark` 支持布尔与 `Readable<boolean>` store）
-- 🔄 **非受控多实例同步**：同页多个实例的 `isDark` 以 `<html>` 暗色类名为事实源镜像，其它标签页经 storage 事件同步
+- 🔄 **非受控多实例与跨标签同步**：同页多个实例的 `isDark` 以 `<html>` 暗色类名为事实源镜像；其它标签页写入 `localStorage` 时经 `storage` 事件把 `newValue` 应用到本页 `<html>` class 并同步所有按钮状态（不回写存储、无回环；`removeItem` / `clear()` / 非法值保持本页当前主题）
 - 🛟 **自动降级**：不支持 View Transitions 或 `prefers-reduced-motion: reduce` 时自动降级为直接切换（状态永远正确）
 
 ## 📦 安装
@@ -85,7 +85,7 @@ function ThemeButton() {
 
 `finished` 是最近一次切换动画的结束 Promise（点击触发的那次渲染更新后读取到最新值）。除转场被跳过（`AbortError`）外，错误会令 `finished` reject；库内已挂静默 catch 避免全局 `unhandledrejection` 噪音，显式 `await` 仍需自行捕获。
 
-受控模式（接入 `next-themes` 等）：同时提供 `isDark` + `onChange`，库不碰 localStorage、不改 class——在转场回调内调用 `onChange(next)` 并等待外部系统真实写入 DOM（300ms 超时兜底，超时则跳过动画直切）后截图：
+受控模式（接入 `next-themes` 等）：同时提供 `isDark` + `onChange`，库不碰 localStorage、不改 class——在转场回调内调用 `onChange(next)` 并等待外部系统真实写入 DOM（`class` 与 `data-theme` / `data-color-mode` / `data-mode` 无冲突地到达目标；纯 `data-theme` 暗→亮会等到属性写成 `light` 而不是因缺 `dark` class 提前放行；300ms 超时兜底，超时则跳过动画直切）后截图：
 
 ```tsx
 const { resolvedTheme, setTheme } = useNextThemes()
@@ -133,7 +133,7 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 
 - Svelte 4 写法：`on:click={toggleTheme}`；Svelte 5 写法：`onclick={toggleTheme}`。
 - `trigger` 是 `use:` action（卸载时自动清空触发元素引用）；`isDark` / `finished` 是 `Readable` store（模板里 `$isDark` / `$finished` 自动订阅）。
-- 受控模式下 `isDark` 可传布尔（适配层每次切换懒读 options：getter 对象 / 可变 options 对象 / Svelte 5 `$props()` 对象均可，普通对象字面量是快照）或 `Readable<boolean>` store（`$isDark` 自动跟随外部状态）。
+- 受控模式下 `isDark` 可传布尔或 `Readable<boolean>` store；两种形态下返回值 `$isDark` **都由外部源派生**：点击只调用 `onChange`，不乐观改写 `$isDark`——`onChange` 空操作或抛错时按钮文案保持外部真值。外部独立修改布尔字段（可变 options / `$props()` / getter 对象）、动态换绑 store（boolean→store、store→新 store、store→boolean）以及受控↔非受控切换都会重建订阅且不泄漏旧订阅；卸载时自动清理全部订阅、轮询与字段包装。
 - 转场路线：`startViewTransition` 回调内 `await tick()`，截图前 Svelte DOM 已更新；SSR 下 `onMount` 为 no-op，可在 SvelteKit SSR 中安全执行。
 
 ### 💚 Nuxt 3+
@@ -173,7 +173,7 @@ export default defineNuxtConfig({
 | `animationType` | `ThemeAnimationType` | 取上方「🎬 动画类型」表之一，默认 `CIRCLE` |
 | `duration` | `number` | 动画时长 ms，默认 750 |
 | `easing` | `string` | 任意合法 CSS timing-function，默认 `ease-in-out` |
-| `blurAmount` | `number` | 模糊蒙版强度系数，默认 2，必须为正有限数。仅 `CIRCLE_BLUR` 生效，非法值静默回落默认 |
+| `blurAmount` | `number` | 模糊蒙版强度系数，默认 2，必须为正有限数。仅 `CIRCLE_BLUR` 生效，非法值静默回落默认。**末帧覆盖优先于模糊观感**：终尺寸按触发点到视口最远角距离加 3σ 模糊余量计算（常规下限 `min(4×(长边+200), 8000)`，尺寸预算上限 16384px）；若角触发或超大视口导致所需尺寸超过上限，会先降低有效模糊强度保证末帧四角全实心，极端模糊（无 3σ 实心核）退化为不模糊圆扩散 |
 | `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | 扫描方向，默认 `ltr`。`BLINDS` / `SCAN` / `QR_GRID` 控扫开方向与锚定；`CURTAIN` 控开合轴（`ltr`/`rtl` 水平、`ttb`/`btt` 垂直——只有两种视觉形态）（可用 `ThemeAnimationDirection` 常量），其余类型忽略，非法值静默回落默认 |
 | `slatWidth` | `number` | 百叶窗叶片宽度 px，范围 `[16, 200]`，默认 72。仅 `BLINDS` 生效，越界静默回落默认 |
 | `cellSize` | `number` | QR_GRID 格距 px（每格方块/圆点的边长与平铺周期），范围 `[16, 200]`，默认 64。仅 `QR_GRID` 生效，越界静默回落默认 |
@@ -196,8 +196,8 @@ export default defineNuxtConfig({
 ### 底层与自定义集成（`theme-switch-animation` 主入口）
 
 - `runThemeTransition(params)`：编排一次转场。`domUpdate` 返回 `SKIP_TRANSITION` 表示"新截图尚未就绪"，浏览器立即 `skipTransition()` 跳过转场（受控模式超时、自定义外部系统等待的推荐写法）；`nextIsDark` 显式传目标状态，`reverse: 'auto'` 的取向不再依赖从 `<html>` class 反推（`data-theme` 型外部系统也可用）。
-- `observeThemeClass(doc, className, onChange)`：以 `<html>` 暗色类名为事实源的观察器（MutationObserver + storage 跨标签页同步），返回停止函数。非受控多实例同步即基于它；页面级"全局主题指示器"等场景可直接复用。
-- `waitForThemeSync(params)`：受控模式的等待协议（300ms 超时，`THEME_SYNC_TIMEOUT_MS`）；`ThemeAnimationDirection`、`isDevEnvironment()` 等 core 常量与工具亦从主入口导出。
+- `observeThemeClass(doc, className, onChange, key?)`：以 `<html>` 暗色类名为事实源的观察器（MutationObserver + `storage` 跨标签页同步：校验 `key` 与 `storageArea`，把合法的 `event.newValue` 应用到本页 class 而不写 `localStorage`；`removeItem` / `clear()` / 非法或未知值保持本页 class 不变），返回停止函数。非受控多实例同步即基于它；页面级"全局主题指示器"等场景可直接复用。
+- `waitForThemeSync(params)`：受控模式的等待协议（300ms 超时，`THEME_SYNC_TIMEOUT_MS`）：只认 `class` 与已知主题属性 `data-theme` / `data-color-mode` / `data-mode`（不认任意 `data-*`），且要求所有已存在的已知属性与目标值一致、无冲突 dark class——纯 `data-theme` 暗→亮必须等属性真正写成 `light`；`ThemeAnimationDirection`、`isDevEnvironment()` 等 core 常量与工具亦从主入口导出。
 - `supportsViewTransition(doc)` / `prefersReducedMotion(win)` / `shouldSkipTransition(doc)`：降级判定。
 - 蒙版几何与样式构建（`getMaskGeometry` / `buildAnimationCSS` 等）亦从主入口公开导出，自定义动画 / SSR 预注入等场景可用。
 
@@ -206,10 +206,10 @@ export default defineNuxtConfig({
 消费者需 Node >= 18；本仓库开发需 Node >= 22.13 与 pnpm >= 11。
 
 - **降级**：不支持 View Transitions（Safari < 18、Firefox < 144 等）、`prefers-reduced-motion: reduce`、SSR 渲染阶段——均直接切换，状态照常正确。
-- **受控超时**：外部系统 300ms 内未把 DOM 同步到位时跳过动画直切，不播放"旧→旧"的空转动画；超时结算前会复查一次目标状态。
+- **受控超时**：外部系统 300ms 内未把 DOM 同步到位（class 与已知主题属性与目标无冲突）时跳过动画直切（返回 `false` → `SKIP_TRANSITION`），不播放"旧→旧"的空转动画；超时结算前会复查一次目标状态。
 - **iframe / 多文档**：转场样式清理按 document 记账，互不干扰。
 - **Vue 转场路线**：`startViewTransition` 回调内 `await nextTick()`，截图前 DOM 已更新。
-- **Svelte 转场路线**：`startViewTransition` 回调内 `await tick()`，截图前 DOM 已更新；受控模式 `isDark` 支持布尔（懒读 options）与 `Readable<boolean>` store。
+- **Svelte 转场路线**：`startViewTransition` 回调内 `await tick()`，截图前 DOM 已更新；受控模式 `isDark` 支持布尔与 `Readable<boolean>` store，返回值 `$isDark` 恒由外部源派生（点击不乐观覆盖，动态换绑自动重建订阅）。
 
 ## 📄 License
 
