@@ -161,8 +161,9 @@ orthogonal to `direction` (which decides the axis) and applies to the 11 types m
 
 Type-specific: `blurAmount` (2, positive finite; `CIRCLE_BLUR` only — the end-frame `mask-size` is derived from
 the farthest-corner distance plus a 3σ blur margin so the final frame is fully opaque at every corner, and
-when the required size exceeds the 16384px size budget the effective blur is reduced rather than leaving
-under-covered corners; extreme blur values without a 3σ solid core degrade to a plain circle), `slatWidth` (72, 16–200), `cellSize` (64, 16–200),
+when the required size exceeds the 16384px size budget the effective blur is reduced; only if even an
+unblurred circle cannot reach the farthest corner does the mask exceed that cap — coverage always wins.
+Extreme blur values without a 3σ solid core degrade to a plain circle), `slatWidth` (72, 16–200), `cellSize` (64, 16–200),
 `cellShape` (`'square' | 'dot'`, default `'square'`), `waveWidth` (18, 8–60), `bladeCount`
 (8, 4–16 integer). Unknown or out-of-range values silently fall back to the default.
 
