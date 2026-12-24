@@ -549,3 +549,33 @@ describe('useThemeAnimation（Vue composable）', () => {
     })
   })
 })
+
+describe('darkClassName 在挂载时锁定（审计 P1-04-2）', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    html().className = ''
+    delete (document as unknown as Record<string, unknown>).startViewTransition
+  })
+
+  afterEach(() => {
+    removeAnimationStyle(document)
+    document.body.innerHTML = ''
+  })
+
+  it('挂载后改 darkClassName：观察器与 toggle 仍使用挂载时的 token', async () => {
+    installFakeViewTransition({ autoRun: true })
+    const { Host, options } = makeHost({ darkClassName: 'dark' })
+    document.body.innerHTML = '<div id="app"></div>'
+    const wrapper = mount(Host, { attachTo: '#app' })
+    await flush()
+
+    // 运行中把 token 改掉：若 toggle 重新解析选项，就会改 'night' 而观察器还盯着 'dark'
+    options.darkClassName = 'night'
+    getButton().click()
+    await flush()
+
+    expect(html().classList.contains('dark')).toBe(true)
+    expect(html().classList.contains('night')).toBe(false)
+    wrapper.unmount()
+  })
+})

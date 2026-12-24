@@ -1013,7 +1013,7 @@ describe('runThemeTransition 新增行为（哨兵 / 跨文档清理 / 显式方
     document.documentElement.classList.remove('dark')
   })
 
-  it('startViewTransition 同步抛错：回滚样式，domUpdate 仍执行一次（降级语义），错误冒泡', () => {
+  it('startViewTransition 同步抛错：不回滚状态，返回 rejected finished 而不是同步抛出（审计 P1-04-4）', async () => {
     const error = new Error('engine broken')
     const startViewTransition = vi.fn(() => {
       throw error
@@ -1025,9 +1025,69 @@ describe('runThemeTransition 新增行为（哨兵 / 跨文档清理 / 显式方
     })
     const domUpdate = vi.fn()
 
-    expect(() => runThemeTransition({ domUpdate })).toThrow(error)
+    const result = runThemeTransition({ domUpdate })
+    // 关键：调用方拿到的是结果对象，同步 throw 会打断适配层的 `finished = runThemeTransition(...)`
+    expect(result.animated).toBe(false)
+    await expect(result.finished).rejects.toBe(error)
     expect(styleNode()).toBeNull()
     expect(domUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('startViewTransition 与 domUpdate 双双抛错：AggregateError 同时保留两个原因（审计 P1-04-4）', async () => {
+    const engineError = new Error('engine broken')
+    const domError = new Error('dom failed')
+    Object.defineProperty(document, 'startViewTransition', {
+      value: () => {
+        throw engineError
+      },
+      configurable: true,
+      writable: true,
+    })
+
+    const result = runThemeTransition({
+      domUpdate: () => {
+        throw domError
+      },
+    })
+
+    expect(result.animated).toBe(false)
+    const thrown = await result.finished.then(
+      () => {
+        throw new Error('finished 不应 resolve')
+      },
+      (error: unknown) => error,
+    )
+    expect(thrown).toBeInstanceOf(AggregateError)
+    expect((thrown as AggregateError).errors).toEqual([engineError, domError])
+  })
+
+  it('domUpdate 异常被浏览器掩盖成 AbortError 时，finished 仍以用户异常 reject（审计 P1-04-1）', async () => {
+    const userError = new Error('render failed')
+    const abort = new DOMException('The view transition was skipped', 'AbortError')
+    Object.defineProperty(document, 'startViewTransition', {
+      value: (update: DomUpdate) => {
+        // 模拟 Chromium：回调 rejection 先让 updateCallbackDone reject，finished 只给 AbortError
+        const updateCallbackDone = Promise.resolve().then(update)
+        const finished = updateCallbackDone.then(
+          () => undefined,
+          () => Promise.reject(abort),
+        )
+        updateCallbackDone.catch(() => {})
+        finished.catch(() => {})
+        return { finished, updateCallbackDone }
+      },
+      configurable: true,
+      writable: true,
+    })
+
+    const result = runThemeTransition({
+      domUpdate: () => {
+        throw userError
+      },
+    })
+
+    await expect(result.finished).rejects.toBe(userError)
+    expect(styleNode()).toBeNull()
   })
 
   it('页面存在同 id 的非 style 元素：注入/清理不误删用户节点', () => {

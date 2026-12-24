@@ -119,6 +119,11 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
   // finished 用 store：每次切换替换值，消费方 `$finished` / get() 拿最新一轮
   const finished = writable<Promise<void>>(Promise.resolve())
 
+  // darkClassName 在创建时锁定（审计 P1-04-2）：class 观察器、挂载恢复、toggle 必须共用
+  // 同一个 token；运行中改它会让观察器盯旧 class 而 toggle 改新 class，镜像永久失步。
+  // 含空白 / 空串由 core 统一回落默认（classList 只接受单 token）。
+  const themeClass = resolveAnimationOptions(toAnimationOptions(options)).darkClassName
+
   if (mode === 'incomplete' && isDevEnvironment()) {
     console.warn(
       '[theme-switch-animation] isDark 与 onChange 需同时提供才进入受控模式；当前按非受控模式处理。',
@@ -187,13 +192,11 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
       if (currentMode !== 'controlled') {
         unsubscribeStore()
         if (!stopObserving) {
-          const className = resolveAnimationOptions(toAnimationOptions(options)).darkClassName
-          stopObserving = observeThemeClass(document, className, (dark) => {
+          stopObserving = observeThemeClass(document, themeClass, (dark) => {
             isDark.set(dark)
           })
         } else {
-          const className = resolveAnimationOptions(toAnimationOptions(options)).darkClassName
-          isDark.set(hasThemeClass(document, className))
+          isDark.set(hasThemeClass(document, themeClass))
         }
         return
       }
@@ -274,9 +277,8 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
 
   onMount(() => {
     mounted = true
-    const className = resolveAnimationOptions(toAnimationOptions(options)).darkClassName
     if (resolveMode(options) !== 'controlled') {
-      const restored = syncThemeOnMount(document, className)
+      const restored = syncThemeOnMount(document, themeClass)
       if (restored !== null) isDark.set(restored)
     }
     installPropertyTracking()
@@ -319,7 +321,7 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
       // 受控模式方向感知以调用方声明的目标状态为准：外部系统可能写 data-theme 而非 class
       finished.set(runThemeTransition({
         trigger: triggerEl,
-        options: resolved,
+        options: { ...resolved, darkClassName: themeClass },
         nextIsDark: next,
         domUpdate: async () => {
           // 只通知外部：不乐观改写 isDark、不改 class、不写 localStorage。
@@ -331,7 +333,7 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
           // 超时未同步 → SKIP_TRANSITION 跳过动画直切
           const synced = await waitForThemeSync({
             doc: document,
-            darkClassName: resolved.darkClassName,
+            darkClassName: themeClass,
             nextIsDark: next,
           })
           if (!synced) return SKIP_TRANSITION
@@ -342,11 +344,11 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
 
     finished.set(runThemeTransition({
       trigger: triggerEl,
-      options: resolved,
+      options: { ...resolved, darkClassName: themeClass },
       domUpdate: async () => {
         // 回调内以 <html> 上的 class 为准取反：读取时刻即变更时刻，连点与多实例不失步
-        const next = !hasThemeClass(document, resolved.darkClassName)
-        applyThemeClass(document, next, resolved.darkClassName)
+        const next = !hasThemeClass(document, themeClass)
+        applyThemeClass(document, next, themeClass)
         writeStoredTheme(document, next)
         isDark.set(next)
         // 浏览器等 Svelte 的 DOM 更新（组件树内 isDark 文案等）完成后再截图

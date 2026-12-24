@@ -108,6 +108,16 @@ describe('buildAnimationCSS（CSS 变量化）', () => {
     expect(blockOf(zero, ':root')).toContain(`${DURATION_VAR}: 0ms;`)
   })
 
+  it('duration 超过上限时 CSS 变量与清理定时器同源截断（审计 P1-04-3）', () => {
+    const out = buildAnimationCSS({
+      animationType: ThemeAnimationType.CIRCLE,
+      geometry: circle,
+      duration: 2_147_483_648,
+      easing: 'ease',
+    })
+    expect(blockOf(out, ':root')).toContain(`${DURATION_VAR}: 60000ms;`)
+  })
+
   it('动画名按类型区分', () => {
     for (const type of Object.values(ThemeAnimationType)) {
       expect(getAnimationName(type)).toBe(`theme-switch-${type}`)

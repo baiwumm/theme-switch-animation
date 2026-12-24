@@ -637,3 +637,27 @@ describe('useThemeAnimation（非受控模式）', () => {
     })
   })
 })
+
+describe('darkClassName 在挂载时锁定（审计 P1-04-2）', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    html().className = ''
+    delete (document as unknown as Record<string, unknown>).startViewTransition
+  })
+
+  afterEach(() => {
+    cleanup()
+    removeAnimationStyle(document)
+  })
+
+  it('重渲染换 darkClassName：观察器与 toggle 仍使用首次渲染的 token', () => {
+    installFakeViewTransition({ autoRun: true })
+    const { container, rerender } = render(<ThemeButton options={{ darkClassName: 'dark' }} />)
+    rerender(<ThemeButton options={{ darkClassName: 'night' }} />)
+
+    fireEvent.click(getToggle(container))
+
+    expect(html().classList.contains('dark')).toBe(true)
+    expect(html().classList.contains('night')).toBe(false)
+  })
+})

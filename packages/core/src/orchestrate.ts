@@ -254,24 +254,57 @@ export function runThemeTransition(params: RunThemeTransitionParams): RunThemeTr
   // 当场调用 skipTransition 让位给无动画直切。回调是异步调用的，此刻 transition 已赋值；
   // skip 对已结束的转场是 no-op，快速连点下前一轮已被浏览器自动跳过也不会出错。
   let transition: ViewTransitionLike | undefined
+  // 用独立标志而不是 `callbackError !== undefined`：用户完全可能 `throw undefined`，
+  // 那时仍要按"回调失败"处理，不能误判成正常跳过。
+  let callbackFailed = false
+  let callbackError: unknown
   const wrapped: DomUpdate = async () => {
-    const result = await domUpdate()
-    if (result === SKIP_TRANSITION) transition?.skipTransition?.()
+    try {
+      const result = await domUpdate()
+      if (result === SKIP_TRANSITION) transition?.skipTransition?.()
+    } catch (error) {
+      // 用户异常与"浏览器跳过转场"必须区分开（审计 P1-04-1）：Chromium 在 update 回调
+      // 抛错后会把 finished 结算成 AbortError，真实原因只剩 updateCallbackDone 里有；
+      // 这里先记下，结算时优先 rethrow 它，AbortError 只在确实没有回调异常时才算正常跳过。
+      callbackFailed = true
+      callbackError = error
+      throw error
+    }
   }
 
   try {
     transition = doc.startViewTransition(wrapped)
   } catch (error) {
-    // 个别环境的 startViewTransition 可能同步抛错：回滚样式并按降级语义处理——
-    // 同步调用一次 domUpdate 让状态落地，错误原样冒泡给调用方。
+    // 个别环境的 startViewTransition 可能同步抛错：回滚样式并按降级语义处理。
+    // 这里绝不能向外同步 throw——调用方拿到的一直是 `{ animated, finished }`，适配层
+    // 直接 `finished = runThemeTransition(...)`，同步抛出会把状态落地与错误上报都打断
+    // （审计 P1-04-4）。domUpdate 若再失败（二次异常），AggregateError 同时保留两个原因。
     removeAnimationStyle(doc)
-    domUpdate()
-    throw error
+    const domResult = (() => {
+      try {
+        return Promise.resolve(domUpdate())
+      } catch (domError) {
+        return Promise.reject(domError)
+      }
+    })()
+    const failed = domResult.then(
+      () => {
+        throw error
+      },
+      (domError: unknown) => {
+        const aggregate = new AggregateError([error, domError], 'startViewTransition 与 domUpdate 均失败：浏览器不可用，状态也未落地')
+        throw aggregate
+      },
+    )
+    failed.catch(() => {})
+    return { animated: false, finished: failed }
   }
 
   const finished = transition.finished.then(
     () => {
       scheduleCleanup(doc, resolved.duration, node)
+      // 回调异常先于正常结算到达：转场可能仍然"成功"，但用户代码已经失败，不能吞掉。
+      if (callbackFailed) throw callbackError
     },
     (error: unknown) => {
       // 只清理自己注入的那个节点：跳过竞态下本转场结算时，固定 id 上挂的已是
@@ -282,6 +315,9 @@ export function runThemeTransition(params: RunThemeTransitionParams): RunThemeTr
         cancelCleanup(doc)
         removeAnimationStyle(doc)
       }
+      // 回调异常优先上报：Chromium 把 update 回调的 rejection 掩盖成 AbortError，
+      // 只按 AbortError 放行会把用户真实的错误静默掉（审计 P1-04-1）。
+      if (callbackFailed) throw callbackError
       // 快速连点时浏览器会跳过未完成的转场（finished 以 AbortError 结算），哨兵主动
       // skip 也走同一形态。这是正常路径：状态已由 domUpdate 落地，跳过只影响视觉效果。
       if (isSkippedTransitionError(error)) return

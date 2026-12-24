@@ -2,7 +2,7 @@
 
 > 批准于 2026-09-24，本特性作为 0.4.0 落地（当时 npm `latest = 0.3.0`）。
 > **当前进度**：PR1 + PR2 + PR3 + PR4 完成 —— `CIRCLE`（洞式）、`FAN`、`RIPPLE`、`CLOCK_SWEEP`、
-> `CURTAIN` 五个接入，**PR4 已删掉 `CIRCLE_REVERT`**（类型 16 → 15）。文档站与四个 playground 的
+> `CURTAIN` 五个接入（PR1–PR4 范围；v1.14 起接入面扩至 11 类，逐版补接见本条目后续段落），**PR4 已删掉 `CIRCLE_REVERT`**（类型 16 → 15）。文档站与五个 playground（react / vue / svelte / next / nuxt）的
 > `Reverse` 控件齐了。**PR2 缩了水**：原计划的形状族 6 个在实现前被反证为**做不到无副作用**，已撤出
 > （见 §4 表末行与 roadmap §4）；`CURTAIN` 同批撤出、PR3 翻案后接入。
 > **v1.14（2026-09-28，roadmap P3-7）部分翻案**：`SQUARE` / `RECTANGLE` / `CIRCLE_BLUR` 经
@@ -34,7 +34,7 @@
 | # | 决策 | 结论 |
 | --- | --- | --- |
 | 1 | 取值形态 | **`boolean \| 'auto'` 三态**。纯布尔删不掉 `CIRCLE_REVERT`——见 §2 的语义核对，这是本设计最关键的一条 |
-| 2 | 形状族 6 个（`SQUARE` / `DIAMOND` / `RECTANGLE` / `HEXAGON` / `TRIANGLE` / `STAR`） | ~~**开放**。反色只是 SVG 生成器的一处开关，成本≈0~~ —— **PR2 实现前反证，撤出**：形状蒙版是 SVG data-URI，反向必须动 `mask-size`，而那正是 phase-6 附录四/五排查过的设备像素对齐抖动病根。做不到无副作用，理由见 §4 表与 roadmap §4 |
+| 2 | 形状族 6 个（`SQUARE` / `DIAMOND` / `RECTANGLE` / `HEXAGON` / `TRIANGLE` / `STAR`） | ~~**开放**。反色只是 SVG 生成器的一处开关，成本≈0~~ —— **PR2 实现前反证，撤出**：形状蒙版是 SVG data-URI，反向必须动 `mask-size`，而那正是 phase-6 附录四/五排查过的设备像素对齐抖动病根。做不到无副作用，理由见 §4 表与 roadmap §4（后经 v1.14–v1.24 翻案：除 `STAR` 外均已接入，见 §4） |
 | 3 | `FAN` | **开放，PR2 已落地**。扇叶合拢与展开是两种读感，且不与其他轴重叠；能干净的唯一理由是硬边无羽化（见 §4） |
 | 4 | `CIRCLE_BLUR` | ~~**暂缓，本批不做**~~ —— **v1.14 已接入**：宽羽化收拢的软边对齐正向 `feGaussianBlur` 的像素 σ，观感已验（见 §4） |
 | 4b | `CURTAIN` | ~~PR2 实测撤出~~ —— **PR3 翻案，已接入**。当时判"结构性、非调参可解"错在**只试了单渐变**；两层 `add` 构造末帧零残留。教训：证伪一个方案前要先穷举构造空间，单渐变取补只是其中一类 |
@@ -101,14 +101,14 @@ reverse?: boolean | 'auto'
 
 | 类型 | 开放 | 反向观感 | 实现要点 / 待验点 |
 | --- | --- | --- | --- |
-| `CIRCLE` | ✅ **PR1 已落地** | 新主题从四周显出、向触发点收拢 | 复用洞式生成器。`'auto'` 与现 `CIRCLE_REVERT` 的等价性**不能按字面 CSS 相等来锁**——keyframes 名按类型生成，必然差 `theme-switch-circle` 与 `theme-switch-circle-revert`；单测归一化名字后比较 |
+| `CIRCLE` | ✅ **PR1 已落地** | 新主题从四周显出、向触发点收拢 | 复用洞式生成器。`'auto'` 与当时已标 deprecated 的 `CIRCLE_REVERT`（PR4 已删除）的等价性**不能按字面 CSS 相等来锁**——keyframes 名按类型生成，必然差 `theme-switch-circle` 与 `theme-switch-circle-revert`；单测归一化名字后比较 |
 | `SQUARE` `DIAMOND` `RECTANGLE` `HEXAGON` `TRIANGLE` `STAR` | ~~❌ **撤出（PR2 反证）**~~ → **多批翻案**：`SQUARE` / `RECTANGLE`（v1.14）、`DIAMOND`（v1.16）、`TRIANGLE`（v1.23）与 `HEXAGON`（v1.24）经「静止盒子 + 渐变补集」接入；仅 `STAR` 真凹维持撤出（构造空间已穷举，见 requirements §10 v1.24） | 洞从四周收拢（方 / 矩 / 菱 / 三角 / 六边） | **原判断"反色一处开关、成本≈0"是错的。** 形状蒙版是 SVG data-URI，直接反向必须动 `mask-size` / `mask-position`，而那正是 phase-6 附录四/五排查过的**设备像素对齐抖动**病根（约 1 设备像素、与 dpr 无关、取整只缓解不根除）——当初正是为此才另造静止盒子的洞式方案。翻案走的是不碰 `mask-size` 的静止盒子绕路；v1.23 预检把它的适用边界从「轴对齐洞边界（方 / 矩）+ 对角条带洞（菱）」修正为**凸 vs 凹**：凸多边形的洞 = 半平面/条带的交集，静止盒子绕路对它们全部成立（TRIANGLE / HEXAGON 预检均逐像素过关），只有真凹的 `STAR` 表达不了（add 下交集恒凸、intersect 下扇区并集撞 FAN@5、subtract 近似伤中腔）。构造见 requirements §10 v1.14 / v1.16 / v1.23 / v1.24 |
 | `CURTAIN` | ✅ **已落地（PR3 后翻案）** | 两扇幕布从两侧向中线合拢 | **PR2 判它"做不到"是错的，错在只试了单渐变**：正向串取补得到的居中透明带被钉在 50%、无论 `r` 收到多负都消不掉（实测 40 全透 + 150 半透，过冲与单渐变两侧板都只减小不消除）。换**两层 + 默认 `add`（取最大 alpha）**就干净了——左板 90deg、右板 270deg，软边朝内，两板在中央重叠时取 max 而非相互抵消。`from = -软边` / `to = 半屏 + 软边`，探针实测首帧 6400/6400 全隐、末帧 0 残留、推进近似线性 |
 | `FAN` | ✅ **PR2 已落地** | 扇叶合拢 | `getFanReverseRevealSpec`：正向串取补 + `--sweep` 从 step 收到 0。**它能干净的唯一理由是硬边无羽化**——`transparent 0 var` 与 `#000 var step` 共用同一个 var，var→0 时两组 stop 同归 0deg，带子塌零而不留缝。三位置探针：start 6400/6400 全透、mid 3272 半揭、end 0/0 |
 | `RIPPLE` | ✅ **PR3 已落地** | 水面从四周向内收拢，环带随之往中心走 | 补集用 `alpha → 1-a` 落在同一批 stop 位置上，与正向共用 `rippleStops(waveWidth, invert)`。**两端都不能照抄正向**：终点要过冲整个前缘（α=0.5 的补仍是 0.5，收到 0 中心留半透明点，只过冲 `-1W` 仍剩 4 个半透点）；起点要去掉正向 `2.1×` 那个覆盖余量（照抄则前 60% 时间屏幕毫无变化）。末帧 6400 采样点零残留 |
 | `CLOCK_SWEEP` | ✅ **PR3 已落地** | **逆时针扫开**（见 §3） | 12° 软尾镜像到内缘。`from` 可直接沿用正向 `to`——conic 覆盖角度不是面积，没有 RIPPLE 那种半径余量要浪费。推进分布线性（0→7→20→39→49→59→71→91→100%），末帧零残留 |
 | `BLINDS` `SCAN` `QR_GRID` | ❌ | — | **不是做不到，是 `direction` 已占这根轴**：`SCAN` 的 reverse ≈ `direction:'rtl'`。两轴表达同一件事 → 四种组合必有两组重复，README 得写一堆仲裁规则 |
-| `CIRCLE_BLUR` | ✅ **已接入（v1.14）** | 模糊边界的圆洞向触发点收拢，软边与正向模糊边观感一致 | 决策 4 的「反色让模糊边出现在内侧」由径向洞 + 宽羽化构造解决（羽化宽度对齐正向像素 σ，末帧过冲一整段羽化宽保证零残留，见 requirements §10 v1.14） |
+| `CIRCLE_BLUR` | ✅ **已接入（v1.14）** | 模糊边界的圆洞向触发点收拢，软边与正向模糊边观感一致 | 决策 4 的「反色让模糊边出现在内侧」由径向洞 + 宽羽化构造解决（羽化宽度对齐正向像素 σ，起点 = `maxRadius` + 一整段羽化宽（`from`）、终点 = −羽化宽（`to`）、末帧过冲一整段羽化宽保证零残留，见 requirements §10 v1.14） |
 
 **判据（后续新类型照这条决定开不开）**：只有当 `reverse` 提供该类型现有选项**表达不了的轴向**时才开放。
 形状族补一条构造判据（v1.23 预检确立、v1.24 穷举收口）：**洞是凸多边形 = 半平面/条带的交集，静止
@@ -123,7 +123,7 @@ reverse?: boolean | 'auto'
 | PR | 内容 | 破坏性 |
 | --- | --- | --- |
 | **PR1** | 加 `reverse?: boolean \| 'auto'` + `resolveAnimationOptions` 校验 + `CIRCLE` 全量（含 `'auto'` 复刻）+ `CIRCLE_REVERT` 标 deprecated（开发环境 warn 一次）+ README / options 表 / 需求文档 | 非破坏 |
-| **PR2** | ~~形状族 6 个 + `FAN` + `CURTAIN` —— 纯机械~~ → **实际只落 `FAN`**：形状族与 `CURTAIN` 反证/实测做不到无副作用，撤出进 §4 | 非破坏 |
+| **PR2** | ~~形状族 6 个 + `FAN` + `CURTAIN` —— 纯机械~~ → **实际只落 `FAN`**：形状族与 `CURTAIN` 反证/实测做不到无副作用，撤出进 §4（后经 v1.14–v1.24 翻案：形状族除 `STAR` 外均已接入，`CURTAIN` 亦已落地） | 非破坏 |
 | **PR3** | ✅ **已完成**：`RIPPLE` + `CLOCK_SWEEP`，先探针后落码，两者末帧均零残留 | 非破坏 |
 | **PR4** | 删 `ThemeAnimationType.CIRCLE_REVERT` 枚举项 + `getCircleRevertMaskGeometry`（mask-size 的旧收起路径，已被洞式取代、仅留作降级）+ 画廊那张独立卡片 + 各处文案 | **破坏**，按 0.2.0 先例走 minor + 条目标 **breaking** |
 
@@ -139,7 +139,7 @@ reverse?: boolean | 'auto'
 
 ## 6. 验收计划
 
-- **单测**：每个开放类型至少三条断言——① 反向起始帧新层**完全不透明可见**（洞 = 全屏）；
+- **单测**：每个开放类型至少三条断言——① 反向起始帧新层**完全隐藏**（洞盖满全屏，整屏仍是旧主题）；
   ② 反向末帧洞面积为 0（等价"完全覆盖"）；③ `reverse:'auto'` 在 `toDark` 两态下的输出
   与 `reverse:false` / `reverse:true` 分别一致。`CIRCLE` 额外锁"`'auto'` ≡ 旧 `CIRCLE_REVERT`"。
 - **探针**（一次性脚本，建在仓库外，用完即删）：`RIPPLE` 与 `CLOCK_SWEEP` 各取 4 帧，

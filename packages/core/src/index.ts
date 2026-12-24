@@ -1,6 +1,7 @@
 export {
   BLADE_COUNT_DEFAULT,
   CELL_SIZE_DEFAULT,
+  MAX_ANIMATION_DURATION,
   MAX_BLADE_COUNT,
   MAX_CELL_SIZE,
   MAX_SLAT_WIDTH,
@@ -20,6 +21,7 @@ export {
   ThemeAnimationType,
   isDevEnvironment,
   resolveAnimationOptions,
+  sanitizeDuration,
 } from './types'
 export type {
   ResolvedAnimationOptions,
@@ -141,6 +143,8 @@ export {
 } from './orchestrate'
 export type {
   DomUpdate,
+  RunThemeTransitionParams,
+  RunThemeTransitionResult,
   ViewTransitionLike,
 } from './orchestrate'
 
@@ -154,3 +158,4 @@ export {
 } from './uncontrolled'
 
 export { THEME_SYNC_TIMEOUT_MS, waitForThemeSync } from './controlled-sync'
+export type { WaitForThemeSyncOptions } from './controlled-sync'

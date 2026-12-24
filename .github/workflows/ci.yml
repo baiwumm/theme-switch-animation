@@ -73,3 +73,86 @@ jobs:
           pnpm -C playgrounds/svelte typecheck
           pnpm -C playgrounds/next typecheck
           pnpm -C playgrounds/nuxt typecheck
+
+  # 真实浏览器证据（P1-03）。判定层已由 `scripts/**/*.test.mjs` 单测覆盖，这里只保证判据
+  # 在真实引擎里仍然成立：CIRCLE_BLUR 末帧像素（必须整屏 minAlpha === 1）与两个独立 Page
+  # 之间的原生 storage 同步。Playwright 固定版本装在 runner 临时目录，不受本机浏览器差异影响。
+  browser-evidence:
+    name: browser evidence (chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        # 版本取自 package.json 的 packageManager 字段
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      # 两个证据脚本都从 PW_DIR/node_modules/playwright 导入，且要真实浏览器本体；
+      # 只有 chromium 走默认 download 分支时才能拿到（channel=chrome 需 runner 预装 Chrome）。
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0 --no-audit --no-fund
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PW_DIR=$RUNNER_TEMP/pw" >> "$GITHUB_ENV"
+
+      - name: CIRCLE_BLUR 末帧覆盖（像素取证）
+        run: pnpm verify:blur-coverage -- --engine=chromium
+
+      - name: 跨标签页同步（两个独立 Page）
+        run: pnpm verify:cross-tab -- --engine=chromium
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence
+          path: |
+            scripts/.blur-coverage-out/
+            scripts/.verify-evidence/
+
+  # changesets 完整性门禁（P1-01）。`changeset status` 在零待消费条目时也 exit 0（实测 v3.2.0），
+  # 所以门禁主体是 scripts/check-changeset-coverage.mjs：先判「可见改动 vs 待消费条目」，
+  # 再让 CLI 校验条目可解析。只在 PR 上跑——main 推送后的发版流程由 release.yml 兜底。
+  changeset-coverage:
+    name: changeset coverage
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # 脚本要 diff <base>...HEAD 与 --since=<base>，都依赖 merge-base；浅克隆拿不到。
+      - name: Fetch base branch
+        run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        # 版本取自 package.json 的 packageManager 字段
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check changeset coverage
+        env:
+          # 发版 PR / 仅依赖升级的 PR 用 `changeset:skip` 标签豁免，理由写进 PR 描述
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/check-changeset-coverage.mjs --base "origin/${{ github.base_ref }}"

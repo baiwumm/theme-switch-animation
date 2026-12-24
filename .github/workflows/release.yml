@@ -9,13 +9,13 @@ name: Release
 #   2. 本文件必须先合进 main 再打 tag——workflow 取自 tag 指向的那个 commit，
 #      在旧提交上打 v* tag 不会触发任何东西（且没有报错）
 #
-# 日常发布（全部本地，之后交给 CI）：
+# 日常发布（全部本地，之后交给 CI；main 已开分支保护，2026-11-23）：
 #   pnpm changeset version          # 消费 .changeset/*.md，写 package.json version 与 CHANGELOG
 #   git add -A && git commit -m "chore(release): version 0.x.x"
-#   git push
-#   git tag v0.x.x && git push origin v0.x.x   # tag 一推即触发，全自动发包
+#   发版 commit 放进聚合分支，走 PR 合进 main（不要直推 main）
+#   合并后在 main 顶端打轻量 tag 并推：git tag v0.x.x && git push origin v0.x.x   # 一推即触发，全自动发包
 #
-# 为什么不用 `changeset publish`：装在仓库里的 @changesets/cli@3.0.2 全树没有 provenance 支持
+# 为什么不用 `changeset publish`：仓库安装的 @changesets/cli（版本以 lockfile 为准）没有 provenance 支持
 # （publish 参数只有 --otp / --tag / --from-pack-dir / --git-tag），走不了 OIDC，
 # 所以发布这一步换成 `npm publish --provenance`。
 
@@ -108,7 +108,7 @@ jobs:
         run: npm publish --provenance --access public
 
       # Release 正文取 CHANGELOG 里本版本的那一段（含破坏性说明与迁移写法）。
-      # 不用 --generate-notes：它靠合并的 PR 列表生成摘要，本仓库直推 main 无 PR，
+      # 不用 --generate-notes：它靠合并的 PR 列表生成摘要，聚合 PR 常把多项改动压成一条，
       # 结果只剩一行 compare 链接（0.2.0 首发时实测过）。取不到段落时退回自动生成，不让发布链路变红。
       - name: Build release notes from CHANGELOG
         id: notes

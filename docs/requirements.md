@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.28（Svelte 接入立项；见 §10 修订记录） |
+| 版本 | v1.30（P1 审计修复，未发版；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
@@ -51,12 +51,12 @@ theme-switch-animation/                  # 仓库名 = 包名
 │   ├── svelte/                         # createThemeAnimation（store + action，await tick；v1.28）
 │   └── nuxt/                           # Nuxt Module（§6.3）
 │       └── src/
-│           ├── index.ts                # defineNuxtModule + addImportsDir
+│           ├── index.ts                # defineNuxtModule + addImportsDir + addTypeTemplate
 │           └── runtime/composables/
 │               └── index.ts            # 从 core/vue 重新导出，供自动导入扫描
 ├── playgrounds/                        # react / vue / svelte / next（next-themes）/ nuxt（color-mode）
-├── apps/docs/                          # 文档站（Next.js，每种动画 live demo，push main 由腾讯云 EdgeOne 自动构建发布）
-├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计 / svelte 评估）
+├── apps/docs/                          # 文档站（Next.js 静态导出；main 命中 apps/docs/**、packages/** 或根构建配置时由 deploy-docs.yml 强推 docs-release，EdgeOne 仅此时构建发布）
+├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计 / README 双语 + archive/）
 ├── package.json                        # 根包 = 发布包 theme-switch-animation
 └── tsup.config.ts / vitest / changesets / CI
 ```
@@ -66,22 +66,27 @@ theme-switch-animation/                  # 仓库名 = 包名
 ```json
 {
   "name": "theme-switch-animation",
+  "packageManager": "pnpm@11.24.0",
   "engines": {
     "node": ">=18",
-    "pnpm": ">=9"
+    "pnpm": ">=11"
   },
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".":        { "types": "./dist/index.d.ts",  "import": "./dist/index.mjs" },
-    "./react":  { "types": "./dist/react.d.ts",  "import": "./dist/react.mjs" },
-    "./vue":    { "types": "./dist/vue.d.ts",    "import": "./dist/vue.mjs" },
-    "./nuxt":   { "types": "./dist/nuxt.d.ts",   "import": "./dist/nuxt.mjs" },
-    "./svelte": { "types": "./dist/svelte.d.ts", "import": "./dist/svelte.mjs" }
+    ".":        { "types": "./dist/index.d.ts",  "import": "./dist/index.mjs",  "default": "./dist/index.mjs" },
+    "./react":  { "types": "./dist/react.d.ts",  "import": "./dist/react.mjs",  "default": "./dist/react.mjs" },
+    "./vue":    { "types": "./dist/vue.d.ts",    "import": "./dist/vue.mjs",    "default": "./dist/vue.mjs" },
+    "./svelte": { "types": "./dist/svelte.d.ts", "import": "./dist/svelte.mjs", "default": "./dist/svelte.mjs" },
+    "./nuxt":   { "types": "./dist/nuxt.d.ts",   "import": "./dist/nuxt.mjs",   "default": "./dist/nuxt.mjs" },
+    "./package.json": "./package.json"
   },
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
     "vue": ">=3",
     "@nuxt/kit": ">=3",
+    "@nuxt/schema": ">=3",
     "svelte": ">=4"
   },
   "peerDependenciesMeta": {
@@ -89,6 +94,7 @@ theme-switch-animation/                  # 仓库名 = 包名
     "react-dom": { "optional": true },
     "vue":       { "optional": true },
     "@nuxt/kit": { "optional": true },
+    "@nuxt/schema": { "optional": true },
     "svelte":    { "optional": true }
   },
   "files": ["dist"],
@@ -101,9 +107,11 @@ theme-switch-animation/                  # 仓库名 = 包名
 - **Next.js 不单独出子包**：复用 `theme-switch-animation/react`，组件顶部加 `'use client'`。
 - **Nuxt 需要独立 `/nuxt` 子路径**：模块入口 `dist/nuxt.mjs`，旁边保留 `dist/nuxt-runtime/composables/` 目录（`addImportsDir` 指向目录，不是单文件）。
 - **Svelte 不需要额外的 SvelteKit 子路径**（v1.28）：直接 `import … from 'theme-switch-animation/svelte'`，SvelteKit 复用同一入口（无自动导入模块体系）；发布产物走现有 tsup 管线，纯 store 库按 Svelte 官方打包口径用 `default` export 条件即可，不需要 `svelte` 条件、不发布 runes 源码。
+- **解析兜底（v0.7.1）**：顶层 `main` / `types` 与各子路径的 `default` 条件为 CJS / node10 解析兜底，框架子路径仍是五个；另导出 `./package.json` 供工具读元数据。
+- **Nuxt 模块声明 `@nuxt/schema` optional peer（v0.7.1）**：`import type { NuxtModule } from '@nuxt/schema'` 需要它在消费侧存在，与 `@nuxt/kit` 一样标 optional。
 - `ThemeAnimationType` 用 `const` 对象 + `as const`，不用 TS `enum`（Nuxt 自动导入扫描命名导出，`const` 对象对打包和 `isolatedModules` 更稳）。
-- 技术栈：pnpm workspace + tsup（构建）+ vitest（单测）+ Playwright（e2e）+ changesets（版本发布）。
-- `engines` 字段（v1.2 新增，v1.3 澄清）：面向**发布产物的消费环境**——`engines.node >= 18`、`engines.pnpm >= 9`（构建产物为 es2020 ESM，Node 18 消费者可正常使用）。**参与本仓库开发**（跑测试与构建）需要 Node >= 22.13，这是 pnpm 11 / vitest 5 / jsdom 31 工具链的最低要求，在 `AGENTS.md` 注明，不写进 `engines`。
+- 技术栈：pnpm workspace + tsup（构建）+ vitest（单测）+ 真实浏览器验收（`scripts/cdp-*.mjs`，`pnpm test:acceptance`；引擎取证另用仓库外的 Playwright `PW_DIR`）+ changesets（版本发布）。
+- `engines` 字段（v1.2 新增，v1.3 澄清）：面向**发布产物的消费环境**——`engines.node >= 18`、`engines.pnpm >= 11`（构建产物为 es2020 ESM，Node 18 消费者可正常使用）。**参与本仓库开发**（跑测试与构建）需要 Node >= 22.13，这是 pnpm 11 / vitest 5 / jsdom 31 工具链的最低要求，在 `AGENTS.md` 注明，不写进 `engines`。
 
 ## 5. API 设计
 
@@ -237,18 +245,27 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation({
 ### 6.3 Nuxt 模块本体（packages/nuxt/src/index.ts）
 
 ```ts
-import { defineNuxtModule, createResolver, addImportsDir } from '@nuxt/kit'
+import type { NuxtModule } from '@nuxt/schema'
+import { addImportsDir, addTypeTemplate, createResolver, defineNuxtModule } from '@nuxt/kit'
 
-export default defineNuxtModule({
+const module: NuxtModule = defineNuxtModule({
   meta: { name: 'theme-switch-animation', configKey: 'themeSwitchAnimation' },
   setup() {
     const { resolve } = createResolver(import.meta.url)
-    addImportsDir(resolve('./runtime/composables'))
+    addImportsDir(resolve('./nuxt-runtime/composables'))
+    // ThemeAnimationType 等既是值又是同名类型：unimport 对自动导入的值只生成值含义，
+    // 用全局类型别名补类型含义（addImports({ type: true }) 会反过来变成仅类型含义，TS1362）
+    addTypeTemplate({
+      filename: 'types/theme-switch-animation.d.ts',
+      getContents: () => 'declare global { … }\nexport {}\n',
+    })
   },
 })
+
+export default module
 ```
 
-（`addImportsDir` 签名已对照 `@nuxt/kit@4.5.2` 类型声明核实：`addImportsDir(dirs: string | string[], opts?: { prepend?: boolean }): void`。）
+（`addImportsDir` 签名已对照 `@nuxt/kit@4.7.1` 类型声明核实：`addImportsDir(dirs: string | string[], opts?: { prepend?: boolean }): void`；`addTypeTemplate` 的模板为 `{ filename, getContents, write? }`。模块只处理**运行时命名导出**，`ThemeAnimationType` 一类同名值的类型含义由类型模板补；此处显式标注 `NuxtModule` 返回类型，避免 dts 引用 pnpm 虚拟路径下的 `@nuxt/schema` 而不可移植（TS2742）。）
 
 **v1.1 修订 #2 —— 自动导入范围**：`addImportsDir` 扫描的是目录下文件的**命名导出**。`ThemeAnimationType` 等定义在 core 包，必须在 `packages/nuxt/src/runtime/composables/index.ts` 中**从 core 重新导出**，确保可被扫描到：
 
@@ -259,7 +276,9 @@ export { ThemeAnimationType, ThemeAnimationDirection } from '@theme-switch-anima
 export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 ```
 
-构建产物 `dist/nuxt-runtime/composables/index.js` 需保留同样的命名导出。
+当前白名单（`packages/nuxt/src/runtime/composables/index.ts`）：值 `useThemeAnimation` / `THEME_STORAGE_KEY` / `ThemeAnimationType` / `ThemeAnimationDirection` / `SKIP_TRANSITION` / `observeThemeClass`；类型 `UseThemeAnimationOptions` / `UseThemeAnimationResult` / `ResolvedAnimationOptions` / `ThemeAnimationOptions`。
+
+构建产物 `dist/nuxt-runtime/composables/index.mjs` 与 `index.d.ts` 需保留同样的命名导出（`.mjs` 供运行时扫描、`.d.ts` 是构建期生成的自包含声明）。
 
 ### 6.4 Svelte 4+ / SvelteKit（v1.28）
 
@@ -345,10 +364,19 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 12. **Svelte 适配（v1.28）**：
     - **连点实测**（对齐 §9-1 口径）：Svelte playground 中 3 秒内连续快击 10 次（含 CPU 4x 档位），无状态不同步、无 skipped-transition 未捕获报错，最终 `<html>` class / 按钮文案 / localStorage 三者一致；失败则按 §9-1 同款兜底（仅 Svelte 5 时改用 `flushSync()`）后复测。
     - **SSR**：SvelteKit SSR（或 `svelte/server` render）下无 hydration 报错、服务端无 `localStorage` / `document` 访问。
-    - **单测**：平移 Vue 版 15 个用例（初始恢复 / 降级 / 转场时序 / 15 类型 keyframes / 连点 / 可配置 / 多实例 / 受控 / 契约不完整告警 / `finished`）+ SSR 测试；TS strict 通过。
+    - **单测**：`createThemeAnimation.test.ts`（43 例）覆盖 Vue 版的 15 个用例（初始恢复 / 降级 / 转场时序 / 15 类型 keyframes / 连点 / 可配置 / 多实例 / 受控 / 契约不完整告警 / `finished`）+ `ssr.test.ts`（2 例）；TS strict 通过。
     - **受控模式**：`isDark` 同时支持布尔（懒读 options）与 `Readable<boolean>` store；`onChange` 与 DOM 同步协议复用 core 的 `waitForThemeSync`。
+13. **changeset 完整性（v1.30，P1-01）**：PR 含用户可见改动（触碰 npm 产物：`packages/**`、根 `package.json`、`README.md`、`tsup.config.ts` 等）时，`.changeset/` 必须有待消费条目；只改文档 / CI / 试验场 / 验证脚本 / 工程配置时自动跳过。发版 PR（`changeset version` 已消费条目）与仅依赖升级的 PR 用 `changeset:skip` 标签豁免，理由写进 PR 描述。门禁脚本先判「可见改动 vs 条目数」，再跑 `changeset status` 校验条目可解析——`changeset status` 在零条目时也 exit 0，不能单独当门禁。
+14. **真实浏览器证据进 CI（v1.30，P1-03）**：`ci.yml` 的 `browser-evidence` job 在 Chromium 上跑 `pnpm verify:blur-coverage` 与 `pnpm verify:cross-tab`——前者要求 15 个视口 / 模糊组合在 t=1 与结算后的整屏 `minAlpha === 1` 且四角 24×24 区块残留为 0；后者要求两个独立 Page 的 storage 同步 8 条检查全过（含 `removeItem` / 非法值 / `clear()` 不改主题、无回环）。判定层（`scripts/lib/frame-metrics.mjs`、`evidence-judge.mjs`、`cross-tab-scenario.mjs`）由 `scripts/**/*.test.mjs` 单测覆盖，CI 只负责真实引擎；Playwright 固定 1.63.0 装在 runner 临时目录。
+15. **运行时边界（v1.30，P1-04）**：`domUpdate` 抛错时 `finished` reject 用户异常（浏览器掩盖成 `AbortError` 也一样）；`startViewTransition` 同步抛错时 `runThemeTransition` 不抛同步异常，`domUpdate` 二次失败用 `AggregateError.errors === [引擎错误, domUpdate 错误]`；`duration` 传 2^31 量级时 CSS 变量与清理定时器都截断到 60000ms；`darkClassName` 传含空白 / 空串回落 `dark`，且适配层挂载后改 `darkClassName` 仍按旧 token 切换（React / Vue / Svelte 各有回归测试）；`pnpm build` 的 `dist/index.d.ts` 能看到 `RunThemeTransitionParams` / `RunThemeTransitionResult` / `WaitForThemeSyncOptions`。
 
 ## 10. 修订记录
+
+### v1.30（未发版，2026-12-24 审计修复分支 P1）
+
+> 承接 v1.29：本轮 P1 在 `fix/audit-2026-12-22-p1` 分支逐项提交，按修复计划 §2 顺序；历史审计报告与修复计划归档不改写。
+
+1. **P1-01 changeset 完整性**：新增 `scripts/check-changeset-coverage.mjs` 与 `ci.yml` 的 `changeset coverage` job（仅 PR 触发）。changesets v3.2.0 实测：零待消费条目时 `changeset status` 输出空 `Packages to be bumped:` 且 exit 0，所以门禁主体是「可见改动 vs `.changeset/*.md` 条目数」，CLI 只负责校验条目可解析；豁免面按「不进 npm tarball」划（`docs/`、`.github/`、`apps/docs/`、`playgrounds/`、`scripts/`、`assets/` 与工程配置），发版 PR / 依赖升级 PR 以 `changeset:skip` 标签豁免。为 `ba1c499` 补 `patch` changeset（`MaskGeometry` / `QrGridMaskSpec` 公开 re-export，类型面，运行时字节不变）。文档面：`.changeset/README.md` 与 `release.yml` 头注释把「直推 main」改为「发版 commit 走 PR 合进 main → 合并后在 main 顶端打轻量 tag」，并去掉写死的 `@changesets/cli@3.0.2`（版本以 lockfile 为准）。验证：无 changeset 的有代码探针分支 exit 1 并列出可见文件；docs-only 探针 exit 0 跳过；本分支 4 条既有 + 1 条新增条目通过。
 
 ### v1.29（未发版，2026-12-22 审计修复分支）
 
@@ -358,6 +386,8 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 2. **P0-02 属性受控暗→亮假同步（§5.3 / §5.4）**：`waitForThemeSync` 事实源判定由「class 符合目标 **或** 属性符合目标」改为**无冲突才确认**：所有已存在的已知主题属性（`data-theme` / `data-color-mode` / `data-mode`）值必须与目标相符（任一冲突即继续等，哪怕缺 dark class），切亮时 dark class 仍挂在 `<html>` 上也算未达成。同步修正 requirements §5.3 / §5.4 与 React / Vue / Svelte 注释里"任意 `data-*` 变化即完成""超时也 resolve"的过期描述。
 3. **P0-03 跨标签页同步（§5.3）**：`observeThemeClass` 的 `storage` 处理器由「仅回读本页 class」改为按策略应用 `event.newValue`——校验 `storageArea` 与 `key` 后把 `'dark'` / `'light'` 写入本页 `<html>` class（不回写 localStorage，不制造跨标签回环），并同步回读通知观察者（与 MutationObserver 去重）；`removeItem` / `clear()` / 非法与未知主题值不改本页 class、保持当前主题。删除 `uncontrolled.test.ts` 中"收到 storage 事件后仍保持 false、再由测试手工加 class"的错误断言；新增 `scripts/verify-cross-tab.mjs` 用同一浏览器上下文里的两个独立 Page 验收（测试不触碰目标页 class）。
 4. **P0-04 Svelte 受控状态与动态订阅（§5.3）**：`createThemeAnimation` 受控返回值不再在点击时 `isDark.set(next)` 乐观覆盖，改由外部 `options.isDark` / `Readable<boolean>` store 派生——`onChange` 空操作或抛错时 `$isDark` 保持外部真值，抛错经 `finished` 拒绝（库内已挂静默 catch，不产生未处理 rejection）。动态订阅统一由 `syncFromExternal` 幂等重建（`onMount` 建立/清理，组件 `afterUpdate` 恒生效；50ms 兜底轮询只在**拦不住**的受控源上启用——只读 getter（Svelte 5 `$props()` / 纯 getter）、冻结对象、Proxy trap 回滚，普通可变对象由 `isDark` / `onChange` 字段描述符拦截在赋值当拍同步、不挂空转定时器，卸载恢复原描述符），支持 boolean→store、store→boolean、store→新 store（旧 store 退订不泄漏）与受控↔非受控切换（非受控恢复 `observeThemeClass` 镜像 class 与 storage 写入）。`onMount` 之外的 `afterUpdate` 用 `try/catch` 保护，SSR / 组件外直接调用安全。Svelte playground 新增 `ControlledDemo.svelte` 演示外部拒绝更新、抛错与独立修改外部状态。
+5. **P1-03 证据脚本判定层 + CI 真实浏览器验收**：把 `verify-engine` 的亮度 / 分桶 / 单调判定抽到 `scripts/lib/frame-metrics.mjs`、`verify-blur-coverage` 的末帧判据抽到 `scripts/lib/evidence-judge.mjs`（严格 `minAlpha === 1`）、`verify-cross-tab` 的判定顺序抽到 `scripts/lib/cross-tab-scenario.mjs`，各自带 `.test.mjs`（vitest 新增 `scripts` project，10 例；假双 tab 状态机能复现「缺 class 即成功」与回环）；新增 `browser-evidence` job（build 后跑两支证据脚本，证据 JSON 落 artifact），证据脚本的浏览器依赖不再依赖本机临时安装。理由：这三处判据此前只存在于脚本内联代码里，改动无人回归，P0-01/P0-03 的验收口径随时可能被顺手放宽。
+6. **P1-04 运行时边界（§5.2 / §7）**：五项一起修——① `runThemeTransition` 的回调异常与浏览器掩盖的 `AbortError` 解耦：`domUpdate` 抛错后 `finished` reject 的是用户异常（不再因 Chromium 把回调 rejection 结算成 AbortError 而被静默）；② `darkClassName` 限定单 class token（含空白 / 空串回落 `dark`）并在 React / Vue / Svelte 适配层**挂载时锁定**（观察器、挂载恢复、toggle 共用同一 token，`options` 里换成新值需重挂载），否则观察器盯旧 class、toggle 改新 class 会永久失步；③ `duration` 新增 `MAX_ANIMATION_DURATION = 60000` 与 `sanitizeDuration`（core 与 CSS 生成器同源），超出上限截断——`setTimeout` 延迟是 32 位整数，超过 2^31-1 立即触发会让样式在动画中途被清理；④ `startViewTransition` 同步抛错不再同步 throw，而是返回 `{ animated: false, finished }`（`domUpdate` 二次失败用 `AggregateError` 同时保留两个原因），适配层的 `finished = runThemeTransition(...)` 不再可能被同步异常打断；⑤ 公开 `RunThemeTransitionParams` / `RunThemeTransitionResult` / `WaitForThemeSyncOptions` 三个类型。行为变化补 patch changeset 与双语 README 说明。
 
 ### v1.28（2026-12-17）
 
@@ -646,4 +676,4 @@ Svelte 框架接入并随 0.8.0 发版（分支 `feat/svelte-adapter` 合并为 
 
 ---
 
-**当前状态（2026-12-05）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 均已发布**，npm `latest = 0.7.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类）。本文档随实现推进到 v1.27。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论、真机缩放与 Safari/iOS 反馈排查）见 `docs/next-steps.md`。
+**当前状态（2026-12-24）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.30。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论、真机缩放与 Safari/iOS 反馈排查）见 `docs/next-steps.md`。

@@ -20,6 +20,8 @@ import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { judgeBlurCoverage } from './lib/evidence-judge.mjs'
+
 import { decodePng } from './jitter-lab/png.mjs'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -246,9 +248,10 @@ try {
     const settledStats = analyze(settled)
     const sizeMatch = endMaskState ? /([\d.]+)px/.exec(endMaskState.maskSize) : null
     const endSize = sizeMatch ? Number(sizeMatch[1]) : null
-    const t1Ok =
-      started.animated && endStats !== null && endStats.minAlpha === 1 && outcome === 'ok' && pageErrors.length === 0
-    const pass = t1Ok && settledStats.minAlpha === 1
+    // 判定口径与 `scripts/lib/evidence-judge.mjs` 单测共用：末帧必须整屏 minAlpha === 1（无残留），
+    // 不认"边缘略重"或近似值；结算后再核对一次，避免动画结束瞬间的替换帧掩盖问题。
+    const verdict = judgeBlurCoverage({ animated: started.animated, endStats, settledStats, outcome, pageErrors })
+    const pass = verdict.pass
 
     const record = {
       case: c.name,
@@ -260,6 +263,7 @@ try {
       t1: endStats,
       settled: settledStats,
       pageErrors,
+      reasons: verdict.reasons,
       pass,
     }
     results.push(record)
@@ -271,7 +275,9 @@ try {
       `[${status}] ${c.name}  mask-size=${endSize}px  t=1 minAlpha=${endStats ? endStats.minAlpha.toFixed(6) : 'n/a'}  四角残留=${JSON.stringify(endStats?.cornersOldResidual)}  结算后 minAlpha=${settledStats.minAlpha.toFixed(6)}  outcome=${outcome}`,
     )
     if (!pass) {
-      failures.push(`${c.name}：t=1 minAlpha=${endStats?.minAlpha ?? 'n/a'}，四角=${JSON.stringify(endStats?.cornersOldResidual)}，结算后 minAlpha=${settledStats.minAlpha}，outcome=${outcome}`)
+      failures.push(
+        `${c.name}：t=1 minAlpha=${endStats?.minAlpha ?? 'n/a'}，四角=${JSON.stringify(endStats?.cornersOldResidual)}，结算后 minAlpha=${settledStats.minAlpha}，outcome=${outcome}（${verdict.reasons.join('；')}）`,
+      )
     }
     await context.close()
   }

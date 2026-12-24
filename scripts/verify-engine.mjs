@@ -35,6 +35,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { decodePng } from './jitter-lab/png.mjs'
 import { fitFrame } from './jitter-lab/circle.mjs'
+import { distinctCount, meanLum, monotonic } from './lib/frame-metrics.mjs'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const ROOT = resolve(HERE, '..')
@@ -81,21 +82,6 @@ const pw = await import(pathToFileURL(join(PW_DIR, 'node_modules', 'playwright',
 const { ThemeAnimationType } = await import(pathToFileURL(join(ROOT, 'dist', 'index.mjs')).href)
 const TYPE_ENTRIES = Object.entries(ThemeAnimationType)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const meanLum = (frame) => {
-  let s = 0
-  for (let i = 0; i < frame.lum.length; i += 7) s += frame.lum[i]
-  return s / Math.ceil(frame.lum.length / 7)
-}
-const distinctCount = (arr, step) => new Set(arr.map((v) => Math.round(v / step))).size
-const monotonic = (arr, dir, tol) => {
-  let bad = 0
-  for (let i = 1; i < arr.length; i++) {
-    if (dir === 'up' && arr[i] < arr[i - 1] - tol) bad++
-    if (dir === 'down' && arr[i] > arr[i - 1] + tol) bad++
-  }
-  return bad
-}
-
 const REPORT = { label: LABEL, ua: '', version: '', probes: {}, mode: '', revert: {}, types: [], reverses: [], consoleErrors: [], pageErrors: [] }
 const failures = []
 const consoleErrors = []
