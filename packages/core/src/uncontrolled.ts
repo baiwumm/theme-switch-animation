@@ -57,6 +57,17 @@ export function syncThemeOnMount(doc: Document, className: string, key: string =
  * 同页任一实例切换 class 后所有观察者同步；其它标签页的切换经 storage 事件同步。
  * 立即回调一次当前状态；无 MutationObserver 的环境只保留初始回读。
  * 返回停止观察的函数。仅供客户端调用（内部会触碰 DOM 与 window 事件）。
+ *
+ * storage 事件策略（审计 P0-03）：
+ * - 只处理 `storageArea` 为空或等于本页 `localStorage`（`sessionStorage` / 其它 Storage 忽略）、
+ *   且 `key` 等于本 key（主题写入）或 `null`（`clear()`）的事件；
+ * - 合法 `event.newValue`（`'dark'` / `'light'`）直接应用到本页 `<html>` 的 class——其它标签页的
+ *   storage 事件不会替本页改 DOM，只回读旧 class 是审计发现的失效根因；
+ * - 事件处理只改 class、**绝不写 localStorage**，因此不会再触发对端的 storage 事件，杜绝跨标签回环；
+ * - `removeItem`（`newValue === null`）、`clear()`、非法值与未知主题值（`'blue'` / `'system'` 等）：
+ *   不猜测默认主题、不改动本页 class，保持当前 DOM 主题不变（与 `syncThemeOnMount` 对无记录/非法值
+ *   不动 DOM 的策略一致），仅回读一次 class 让观察者按 class 事实源去重；
+ * - 应用 class 后同步 `read()` 通知本页观察者，随后的 MutationObserver 微任务回读因 `last` 去重不再重复回调。
  */
 export function observeThemeClass(
   doc: Document,
@@ -80,7 +91,15 @@ export function observeThemeClass(
     observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['class'] })
   }
   const onStorage = (event: StorageEvent): void => {
-    if (event.key === key) read()
+    if (event.storageArea !== null) {
+      const storage = getStorage(doc)
+      if (!storage || event.storageArea !== storage) return
+    }
+    if (event.key !== null && event.key !== key) return
+    if (event.key === key && (event.newValue === 'dark' || event.newValue === 'light')) {
+      applyThemeClass(doc, event.newValue === 'dark', className)
+    }
+    read()
   }
   doc.defaultView?.addEventListener('storage', onStorage)
   return () => {
