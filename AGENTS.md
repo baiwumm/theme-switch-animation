@@ -37,6 +37,7 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 | 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 14 个）；`pnpm eslint <file>` |
 | 产物校验 | `pnpm verify:package`（build 之后跑；**必须用 `pnpm build`**——postbuild 要拷 nuxt runtime，`npx tsup` 会绕过它） |
 | 实机验收 | `pnpm test:acceptance`（8 个 CDP 脚本，需本机 Chrome；Svelte playground 预览端口 5225） |
+| CIRCLE_BLUR 末帧像素取证 | `PW_DIR=<pw> pnpm verify:blur-coverage -- --engine=chromium`（末帧 seek 截图取四角/整屏 min alpha，证据落 gitignored 的 `scripts/.blur-coverage-out/`；与 verify-engine / verify-firefox-video 串行不并行） |
 | 发版 | `pnpm changeset` → `pnpm changeset version` → commit → 经 PR 合进 main → 推 `v*` tag |
 
 ### 文档站部署（腾讯云 EdgeOne）

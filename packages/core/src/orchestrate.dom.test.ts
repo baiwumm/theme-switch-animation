@@ -404,13 +404,16 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
     const reversed = styleNode()!.textContent!
     removeAnimationStyle(document)
 
-    // maxR = hypot(680, 540)、endSize = max(4×1000, 2.5maxR) = 4000 → 羽化 = 2×1.2×40 = 96
+    // 几何口径见 masks.test.ts（P0-01）：maxR = hypot(680, 540) = 868.29，覆盖公式给
+    // 终尺寸 4890、σ = 2×1.2 = 2.4 → 羽化 = 4890 × 2.4 / 100 = 117.36。
+    // 本用例只锁 orchestrate 的接线（同一个羽化值进 from / to / 渐变两端），几何数值由 masks.test.ts 负责。
     const maxR = Math.hypot(680, 540)
+    const feather = 117.36
     expect(reversed).toContain(
-      'radial-gradient(circle at 120px 60px, transparent calc(var(--theme-switch-reveal) - 96px), #000 calc(var(--theme-switch-reveal) + 96px))',
+      `radial-gradient(circle at 120px 60px, transparent calc(var(--theme-switch-reveal) - ${feather}px), #000 calc(var(--theme-switch-reveal) + ${feather}px))`,
     )
-    expect(reversed).toContain(`--theme-switch-reveal: ${(maxR + 96).toFixed(2)}px;`)
-    expect(reversed).toContain('--theme-switch-reveal: -96px;')
+    expect(reversed).toContain(`--theme-switch-reveal: ${(maxR + feather).toFixed(2)}px;`)
+    expect(reversed).toContain(`--theme-switch-reveal: -${feather}px;`)
 
     // 正向仍是 feGaussianBlur SVG 蒙版 + mask-size 驱动
     runThemeTransition({

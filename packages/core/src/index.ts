@@ -30,8 +30,10 @@ export type {
 export {
   BLINDS_FEATHER_RATIO,
   BLINDS_MAX_FEATHER_PX,
+  BLUR_CIRCLE_RADIUS_RATIO,
   BLUR_MASK_DEVIATION_FACTOR,
   BLUR_MAX_MASK_SIZE,
+  BLUR_OPAQUE_SIGMA_FACTOR,
   CIRCLE_MASK_IMAGE,
   CIRCLE_SIZE_FACTOR,
   CLOCK_SWEEP_TAIL_DEG,
@@ -63,8 +65,10 @@ export {
   TRIANGLE_MASK_IMAGE,
   TRIANGLE_REVERSE_COVERAGE_FACTOR,
   TRIANGLE_REVERSE_INRADIUS_FACTOR,
+  getBlurCircleEndState,
   getBlurCircleMaskGeometry,
   getBlurCircleReverseRevealSpec,
+  getBlurCircleSolidRadius,
   getCircleMaskGeometry,
   getCircleRevertHoleGeometry,
   getClockSweepRevealSpec,
@@ -109,6 +113,7 @@ export {
 /** MaskGeometry / QrGridMaskSpec 出现在 ResolvedAnimationOptions 的字段上，必须公开
  *  re-export，否则 rollup-plugin-dts 会警告下游可能 TS2742。 */
 export type {
+  BlurCircleEndState,
   CircleHoleGeometry,
   MaskGeometry,
   QrGridMaskSpec,
