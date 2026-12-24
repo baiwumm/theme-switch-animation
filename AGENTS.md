@@ -34,11 +34,12 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 |---|---|
 | 门禁四件套 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`（lint 覆盖 `packages/`、`scripts/`、`playgrounds/`；tsc 覆盖 `packages/*/src` 与 `tsconfig.node.json` 工程配置） |
 | 文档站 / 试验场 typecheck | `pnpm -C apps/docs typecheck`、各 `playgrounds/*` 的 `pnpm -C <dir> typecheck`（CI 已逐步兜底，见 ci.yml「Typecheck docs & playgrounds」） |
-| 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 14 个）；`pnpm eslint <file>` |
+| 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 18 个）；`pnpm eslint <file>` |
 | 产物校验 | `pnpm verify:package`（build 之后跑；**必须用 `pnpm build`**——postbuild 要拷 nuxt runtime，`npx tsup` 会绕过它） |
 | 实机验收 | `pnpm test:acceptance`（8 个 CDP 脚本，需本机 Chrome；Svelte playground 预览端口 5225）+ CI `browser-evidence`（Playwright Chromium 跑末帧覆盖与跨标签同步） |
 | CIRCLE_BLUR 末帧像素取证 | `PW_DIR=<pw> pnpm verify:blur-coverage -- --engine=chromium`（末帧 seek 截图取四角/整屏 min alpha，证据落 gitignored 的 `scripts/.blur-coverage-out/`；与 verify-engine / verify-firefox-video 串行不并行） |
 | 跨标签页同步验收 | `PW_DIR=<pw> pnpm verify:cross-tab -- --engine=chromium`（同一浏览器上下文两个独立 Page，证据落 `scripts/.verify-evidence/`；判定层单测随 `pnpm test` 跑） |
+| 最低支持版本矩阵（P2-02） | `node scripts/verify-minimum-versions.mjs`（先 `pnpm build`；用 `npm pack` 的真实 tarball 分别实装 React 18.0.0 / Vue 3.0.0 / Svelte 4.0.0 / `@nuxt/kit` 3.0.0 最小工程并运行；证据落 gitignored `scripts/.verify-evidence/compat-minimum.json`；`--only=react18,vue3,svelte4,nuxt3` 单选、`--keep-tmp` 留现场；CI `ci` 的 Node 22 / 24 双矩阵自动跑并上传 `compat-minimum-node-<node>`。Nuxt 项只验模块加载 / `defineNuxtModule` 入口 / `getMeta`，不宣称完整 kit 构建） |
 | 发版 | `pnpm changeset` → `pnpm changeset version` → commit → 经 PR 合进 main → 推 `v*` tag |
 
 ### 文档站部署（腾讯云 EdgeOne）
