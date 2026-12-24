@@ -140,7 +140,7 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
         nextIsDark: next,
         domUpdate: async () => {
           onChange(next)
-          // 等外部系统真实改写 DOM（class 翻转或 data-* 变化）后再截图；
+          // 等外部系统把 class 与已知主题属性同步到目标（无冲突）后再截图；
           // 超时未同步 → SKIP_TRANSITION 跳过动画直切
           const synced = await waitForThemeSync({
             doc: document,
