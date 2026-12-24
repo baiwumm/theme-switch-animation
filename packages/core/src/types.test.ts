@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BLADE_COUNT_DEFAULT,
   CELL_SIZE_DEFAULT,
+  MAX_ANIMATION_DURATION,
   MAX_BLADE_COUNT,
   MAX_CELL_SIZE,
   MAX_SLAT_WIDTH,
@@ -154,6 +155,21 @@ describe('resolveAnimationOptions', () => {
       expect(resolveAnimationOptions({ duration }).duration).toBe(750)
     }
     expect(resolveAnimationOptions({ duration: 0 }).duration).toBe(0)
+  })
+
+  it('duration 超过 MAX_ANIMATION_DURATION 截断到上限（避免 setTimeout 32 位溢出，审计 P1-04-3）', () => {
+    expect(MAX_ANIMATION_DURATION).toBe(60_000)
+    expect(resolveAnimationOptions({ duration: 2_147_483_648 }).duration).toBe(MAX_ANIMATION_DURATION)
+    expect(resolveAnimationOptions({ duration: 60_000 }).duration).toBe(MAX_ANIMATION_DURATION)
+    // 上限内原样保留
+    expect(resolveAnimationOptions({ duration: 1_200 }).duration).toBe(1_200)
+  })
+
+  it('darkClassName 必须是单个 class token，含空白 / 空串回落 dark（审计 P1-04-2）', () => {
+    for (const darkClassName of ['', ' ', 'theme dark', ' dark', 'dark\tx']) {
+      expect(resolveAnimationOptions({ darkClassName }).darkClassName).toBe('dark')
+    }
+    expect(resolveAnimationOptions({ darkClassName: 'theme-dark' }).darkClassName).toBe('theme-dark')
   })
 
   it('blurAmount 非法值（0 / 负数 / NaN / 无穷）回落默认 2', () => {

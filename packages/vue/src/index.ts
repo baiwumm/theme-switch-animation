@@ -99,11 +99,15 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
   let stopObserving: (() => void) | undefined
   let stopWatchingMode: (() => void) | undefined
 
+  // darkClassName 在 setup 时锁定（审计 P1-04-2）：观察器、挂载恢复、toggle 必须共用同一个
+  // class token——运行中改它会让 MutationObserver 盯旧 class 而 toggle 改新 class，状态失步。
+  // classList 只接受单 token，含空白 / 空串由 core 统一回落默认。
+  const themeClass = resolveAnimationOptions(options).darkClassName
+
   // 挂载恢复仅限非受控语义；受控模式下 class 与 localStorage 归外部所有
   onMounted(() => {
-    const className = resolveAnimationOptions(options).darkClassName
     if (mode.value !== 'controlled') {
-      const restored = syncThemeOnMount(document, className)
+      const restored = syncThemeOnMount(document, themeClass)
       if (restored !== null) uncontrolledIsDark.value = restored
     }
 
@@ -113,7 +117,7 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
       stopObserving?.()
       stopObserving = undefined
       if (mode.value === 'controlled') return
-      stopObserving = observeThemeClass(document, className, (dark) => {
+      stopObserving = observeThemeClass(document, themeClass, (dark) => {
         uncontrolledIsDark.value = dark
       })
     }
@@ -136,7 +140,7 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
       // 而非 class（如 @nuxtjs/color-mode attribute 配置），从 class 反推会恒判 expand
       finished.value = runThemeTransition({
         trigger: triggerRef.value,
-        options: resolved,
+        options: { ...resolved, darkClassName: themeClass },
         nextIsDark: next,
         domUpdate: async () => {
           onChange(next)
@@ -144,7 +148,7 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
           // 超时未同步 → SKIP_TRANSITION 跳过动画直切
           const synced = await waitForThemeSync({
             doc: document,
-            darkClassName: resolved.darkClassName,
+            darkClassName: themeClass,
             nextIsDark: next,
           })
           if (!synced) return SKIP_TRANSITION
@@ -155,11 +159,11 @@ export function useThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
 
     finished.value = runThemeTransition({
       trigger: triggerRef.value,
-      options: resolved,
+      options: { ...resolved, darkClassName: themeClass },
       domUpdate: async () => {
         // 回调内以 <html> 上的 class 为准取反：读取时刻即变更时刻，连点与多实例不失步
-        const next = !hasThemeClass(document, resolved.darkClassName)
-        applyThemeClass(document, next, resolved.darkClassName)
+        const next = !hasThemeClass(document, themeClass)
+        applyThemeClass(document, next, themeClass)
         writeStoredTheme(document, next)
         uncontrolledIsDark.value = next
         // 浏览器等 Vue 的 DOM 更新（组件树内 isDark 文案等）完成后再截图

@@ -60,7 +60,7 @@ export function ThemeToggle() {
 }
 ```
 
-`finished` resolves when the current transition ends (immediately when degraded). Except for skipped transitions (`AbortError`), errors reject `finished`. The library attaches a silent catch to prevent global `unhandledrejection` noise, but you must still handle rejections when explicitly awaiting it.
+`finished` resolves when the current transition ends (immediately when degraded). Except for skipped transitions (`AbortError`), errors reject `finished`. The library attaches a silent catch to prevent global `unhandledrejection` noise, but you must still handle rejections when explicitly awaiting it. A `domUpdate` error always wins over the browser's skipped-transition `AbortError`, so your own error is what `finished` rejects with. If `startViewTransition` throws synchronously the call still returns `{ animated: false, finished }` (it never throws); when `domUpdate` also fails, `finished` rejects with an `AggregateError` carrying both errors.
 
 ### 🔌 Controlled mode (`next-themes`)
 
@@ -152,11 +152,11 @@ orthogonal to `direction` (which decides the axis) and applies to the 11 types m
 | Option | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `animationType` | `ThemeAnimationType` | `CIRCLE` | one of the 15 types |
-| `duration` | `number` | `750` | milliseconds |
+| `duration` | `number` | `750` | milliseconds, clamped to `60000` (keeps the cleanup timer inside `setTimeout`'s 32-bit ceiling) |
 | `easing` | `string` | `'ease-in-out'` | any CSS timing function, `linear()` included |
 | `reverse` | `boolean \| 'auto'` | `false` | 11 types; ignored by the rest |
 | `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | `'ltr'` | `BLINDS` / `SCAN` / `QR_GRID`, plus the axis of `CURTAIN`; `ThemeAnimationDirection` constants are also exported |
-| `darkClassName` | `string` | `'dark'` | matches the next-themes / color-mode default |
+| `darkClassName` | `string` | `'dark'` | single class token (whitespace falls back to `'dark'`); locked at mount — remount to change it |
 | `isDark` + `onChange` | — | — | both present → controlled mode |
 
 Type-specific: `blurAmount` (2, positive finite; `CIRCLE_BLUR` only — the end-frame `mask-size` is derived from

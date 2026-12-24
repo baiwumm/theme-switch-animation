@@ -63,9 +63,9 @@ export type ThemeAnimationDirection = (typeof ThemeAnimationDirection)[keyof typ
 export interface ThemeAnimationOptions {
   /** 动画类型，默认 `CIRCLE` */
   animationType?: ThemeAnimationType
-  /** 暗色类名，默认 `'dark'` */
+  /** 暗色类名（单个 class token），默认 `'dark'`。含空白 / 空串回落默认；适配层在挂载时锁定 */
   darkClassName?: string
-  /** 动画时长（ms），默认 `750` */
+  /** 动画时长（ms），合法范围 `[0, 60000]`（超出截断到上限，非法值回落默认 750） */
   duration?: number
   /** 任意合法 CSS timing-function，默认 `'ease-in-out'` */
   easing?: string
@@ -136,6 +136,24 @@ export const BLADE_COUNT_DEFAULT = 8
 export const MIN_BLADE_COUNT = 4
 export const MAX_BLADE_COUNT = 16
 
+/**
+ * `duration` 的硬上限（ms）。两个理由（审计 P1-04-3）：
+ * 1. `setTimeout` 的延迟是 32 位有符号整数，超过 2^31-1 ms 会被浏览器截断成立即触发，
+ *    样式会在动画还没结束时被清理；core 与三个适配层共用这一个上限，避免各写各的。
+ * 2. 主题切换动画超过一分钟已无意义，宁可截断也不要"看起来生效、实际 24 天后才清理"。
+ * 超出上限按上限截断（`[0, 60000]` 闭区间），非法值（NaN / 负数 / 无穷）仍回落默认。
+ */
+export const MAX_ANIMATION_DURATION = 60_000
+
+/**
+ * duration 的唯一 sanitize 入口：CSS 变量与清理定时器共用它，
+ * 保证两边看到的时长永远一致（否则会出现动画时长与清理时机对不上）。
+ */
+export function sanitizeDuration(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return THEME_ANIMATION_DEFAULTS.duration
+  return Math.min(value, MAX_ANIMATION_DURATION)
+}
+
 export const THEME_ANIMATION_DEFAULTS: Readonly<ResolvedAnimationOptions> = Object.freeze({
   animationType: ThemeAnimationType.CIRCLE,
   darkClassName: 'dark',
@@ -175,8 +193,8 @@ export const SWEEP_VAR = '--theme-switch-sweep'
 export function resolveAnimationOptions(options: ThemeAnimationOptions = {}): ResolvedAnimationOptions {
   return {
     animationType: isValidAnimationType(options.animationType) ? options.animationType : THEME_ANIMATION_DEFAULTS.animationType,
-    darkClassName: options.darkClassName ?? THEME_ANIMATION_DEFAULTS.darkClassName,
-    duration: isValidDuration(options.duration) ? options.duration : THEME_ANIMATION_DEFAULTS.duration,
+    darkClassName: isValidDarkClassName(options.darkClassName) ? options.darkClassName : THEME_ANIMATION_DEFAULTS.darkClassName,
+    duration: sanitizeDuration(options.duration),
     easing: isValidEasing(options.easing) ? options.easing : THEME_ANIMATION_DEFAULTS.easing,
     blurAmount: isValidBlurAmount(options.blurAmount) ? options.blurAmount : THEME_ANIMATION_DEFAULTS.blurAmount,
     direction: isValidDirection(options.direction) ? options.direction : THEME_ANIMATION_DEFAULTS.direction,
@@ -199,14 +217,20 @@ function isValidReverse(value: boolean | 'auto' | undefined): value is boolean |
   return value === true || value === false || value === 'auto'
 }
 
+/**
+ * `darkClassName` 必须是**单个 class token**（审计 P1-04-2）：`classList.toggle('a b')`
+ * 在浏览器里直接抛 SyntaxError，观察器按 `'a b'` 比对也永远不成立。带空白 / 空串一律
+ * 回落默认 `'dark'`——与其它选项"非法值静默回落默认"同一策略，不猜用户想表达哪个 token。
+ * 适配层在挂载时锁定该值（运行中改它会让观察器与 toggle 指向不同 class），这里只负责把
+ * 非法输入挡在入口。
+ */
+function isValidDarkClassName(value: string | undefined): value is string {
+  return value !== undefined && value.length > 0 && !/\s/.test(value)
+}
+
 /** animationType 只接受注册的 15 个字面量，非法值静默回落默认，避免注入不存在的动画名。 */
 function isValidAnimationType(value: ThemeAnimationType | undefined): value is ThemeAnimationType {
   return value !== undefined && Object.values(ThemeAnimationType).includes(value)
-}
-
-/** duration 必须有限且非负；CSS 与清理定时器共用同一 sanitize 结果。 */
-function isValidDuration(value: number | undefined): value is number {
-  return value !== undefined && Number.isFinite(value) && value >= 0
 }
 
 /** easing 必须是浏览器认可的 timing-function；SSR / Node 无 CSS.supports 时保守回落默认。 */

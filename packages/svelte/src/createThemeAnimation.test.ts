@@ -753,3 +753,31 @@ describe('createThemeAnimation（Svelte 适配层）', () => {
     })
   })
 })
+
+describe('darkClassName 在创建时锁定（审计 P1-04-2）', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    html().className = ''
+    delete (document as unknown as Record<string, unknown>).startViewTransition
+  })
+
+  afterEach(() => {
+    cleanup()
+    removeAnimationStyle(document)
+    document.body.innerHTML = ''
+  })
+
+  it('创建后改 darkClassName：观察器与 toggle 仍使用创建时的 token', async () => {
+    installFakeViewTransition({ autoRun: true })
+    const options: CreateThemeAnimationOptions = { darkClassName: 'dark' }
+    render(ThemeButton, { options })
+    await flush()
+
+    options.darkClassName = 'night'
+    await fireEvent.click(getButton())
+    await flush()
+
+    expect(html().classList.contains('dark')).toBe(true)
+    expect(html().classList.contains('night')).toBe(false)
+  })
+})

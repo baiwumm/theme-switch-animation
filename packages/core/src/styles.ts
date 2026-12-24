@@ -1,5 +1,5 @@
 import type { CircleHoleGeometry, MaskGeometry, QrGridMaskSpec, RevealMaskSpec } from './masks'
-import { REVEAL_VAR, THEME_ANIMATION_DEFAULTS, THEME_ANIMATION_STYLE_ID } from './types'
+import { REVEAL_VAR, THEME_ANIMATION_DEFAULTS, THEME_ANIMATION_STYLE_ID, sanitizeDuration } from './types'
 import type { ThemeAnimationType } from './types'
 
 /** 时长变量名；用户 duration 写进 `:root`，动画声明只引用变量 */
@@ -46,7 +46,7 @@ export interface BuildAnimationCSSParams {
  * 只有注册属性 `--theme-switch-radius` 在动——盒子不动，就不会被合成器的像素对齐推着走。
  */
 function buildHoleAnimationCSS(hole: CircleHoleGeometry, duration: number, easing: string, name: string): string {
-  const safeDuration = Number.isFinite(duration) && duration >= 0 ? duration : THEME_ANIMATION_DEFAULTS.duration
+  const safeDuration = sanitizeDuration(duration)
   return `:root {
   ${DURATION_VAR}: ${safeDuration}ms;
   ${EASING_VAR}: ${easing};
@@ -87,7 +87,7 @@ function buildHoleAnimationCSS(hole: CircleHoleGeometry, duration: number, easin
  * 蒙版挂新截图层，旧层完整垫底；渐变模板与起止值由 masks.ts 的 RevealMaskSpec 提供。
  */
 function buildRevealAnimationCSS(reveal: RevealMaskSpec, duration: number, easing: string, name: string): string {
-  const safeDuration = Number.isFinite(duration) && duration >= 0 ? duration : THEME_ANIMATION_DEFAULTS.duration
+  const safeDuration = sanitizeDuration(duration)
   // 注册属性名与单位由 spec 决定：px 族用 REVEAL_VAR（<length>），角度族用 SWEEP_VAR（<angle>）
   const varName = reveal.varName ?? REVEAL_VAR
   const unit = reveal.unit ?? 'px'
@@ -134,7 +134,7 @@ function buildRevealAnimationCSS(reveal: RevealMaskSpec, duration: number, easin
  * 落入基线即可，避免新旧两套 composite 关键字的级联歧义。
  */
 function buildQrGridAnimationCSS(spec: QrGridMaskSpec, duration: number, easing: string, name: string): string {
-  const safeDuration = Number.isFinite(duration) && duration >= 0 ? duration : THEME_ANIMATION_DEFAULTS.duration
+  const safeDuration = sanitizeDuration(duration)
   const animation = (): string =>
     `animation: ${name} var(${DURATION_VAR}, ${THEME_ANIMATION_DEFAULTS.duration}ms) ease-in-out both;
   animation: ${name} var(${DURATION_VAR}, ${THEME_ANIMATION_DEFAULTS.duration}ms) var(${EASING_VAR}, ease-in-out) both;`
@@ -207,7 +207,7 @@ export function buildAnimationCSS({
   if (reveal) return buildRevealAnimationCSS(reveal, duration, easing, name)
   if (qrGrid) return buildQrGridAnimationCSS(qrGrid, duration, easing, name)
   if (!geometry) throw new TypeError('buildAnimationCSS: mask-size 驱动的类型必须提供 geometry（reveal / holeGeometry 分支除外）')
-  const safeDuration = Number.isFinite(duration) && duration >= 0 ? duration : THEME_ANIMATION_DEFAULTS.duration
+  const safeDuration = sanitizeDuration(duration)
   return `:root {
   ${DURATION_VAR}: ${safeDuration}ms;
   ${EASING_VAR}: ${easing};

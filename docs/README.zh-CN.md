@@ -83,7 +83,7 @@ function ThemeButton() {
 }
 ```
 
-`finished` 是最近一次切换动画的结束 Promise（点击触发的那次渲染更新后读取到最新值）。除转场被跳过（`AbortError`）外，错误会令 `finished` reject；库内已挂静默 catch 避免全局 `unhandledrejection` 噪音，显式 `await` 仍需自行捕获。
+`finished` 是最近一次切换动画的结束 Promise（点击触发的那次渲染更新后读取到最新值）。除转场被跳过（`AbortError`）外，错误会令 `finished` reject；库内已挂静默 catch 避免全局 `unhandledrejection` 噪音，显式 `await` 仍需自行捕获。回调里 `domUpdate` 抛出的异常**优先于**浏览器掩盖出来的 `AbortError`——`finished` reject 的是你自己的错误；`startViewTransition` 同步抛错时函数不抛，而是返回 `{ animated: false, finished }`，此时 `domUpdate` 也失败则用 `AggregateError` 同时带上两个原因。
 
 受控模式（接入 `next-themes` 等）：同时提供 `isDark` + `onChange`，库不碰 localStorage、不改 class——在转场回调内调用 `onChange(next)` 并等待外部系统真实写入 DOM（`class` 与 `data-theme` / `data-color-mode` / `data-mode` 无冲突地到达目标；纯 `data-theme` 暗→亮会等到属性写成 `light` 而不是因缺 `dark` class 提前放行；300ms 超时兜底，超时则跳过动画直切）后截图：
 
@@ -171,7 +171,7 @@ export default defineNuxtConfig({
 | 选项 | 类型 | 说明 |
 | --- | --- | --- |
 | `animationType` | `ThemeAnimationType` | 取上方「🎬 动画类型」表之一，默认 `CIRCLE` |
-| `duration` | `number` | 动画时长 ms，默认 750 |
+| `duration` | `number` | 动画时长 ms，默认 750，合法范围 `[0, 60000]`——超出上限截断到 60000（`setTimeout` 的延迟是 32 位整数，不封顶会让清理定时器提前触发） |
 | `easing` | `string` | 任意合法 CSS timing-function，默认 `ease-in-out` |
 | `blurAmount` | `number` | 模糊蒙版强度系数，默认 2，必须为正有限数。仅 `CIRCLE_BLUR` 生效，非法值静默回落默认。**末帧覆盖优先于模糊观感**：终尺寸按触发点到视口最远角距离加 3σ 模糊余量计算（常规下限 `min(4×(长边+200), 8000)`，尺寸预算上限 16384px）；若角触发或超大视口导致所需尺寸超过上限，会先降低有效模糊强度；只有连不模糊纯圆都够不到最远角（对角半径 > 4096px 的极端角落）才突破 16384px 上限——覆盖永远优先。极端模糊（无 3σ 实心核）退化为不模糊圆扩散 |
 | `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | 扫描方向，默认 `ltr`。`BLINDS` / `SCAN` / `QR_GRID` 控扫开方向与锚定；`CURTAIN` 控开合轴（`ltr`/`rtl` 水平、`ttb`/`btt` 垂直——只有两种视觉形态）（可用 `ThemeAnimationDirection` 常量），其余类型忽略，非法值静默回落默认 |
@@ -181,7 +181,7 @@ export default defineNuxtConfig({
 | `waveWidth` | `number` | 涟漪波长 px（相邻两圈波峰间距），范围 `[8, 60]`，默认 18。仅 `RIPPLE` 生效，越界静默回落默认 |
 | `bladeCount` | `number` | 扇叶数，范围 `[4, 16]` 的**整数**，默认 8。仅 `FAN` 生效，非整数或越界静默回落默认（非整数会让 `360 / bladeCount` 不整除，末帧留一条永不闭合的缝） |
 | `reverse` | `boolean \| 'auto'` | 反向揭开，默认 `false`。`true` 恒反向；`'auto'` 切暗正向、切亮收起（跟随本次切换方向）。**与 `direction` 正交**：`direction` 决定推进轴，`reverse` 决定从内还是从外揭开。已接入 `CIRCLE` / `FAN` / `RIPPLE` / `CLOCK_SWEEP` / `CURTAIN` / `SQUARE` / `RECTANGLE` / `CIRCLE_BLUR` / `DIAMOND` / `TRIANGLE` / `HEXAGON` 十一个类型，其余静默忽略——形状族的分界是凸 vs 凹：`STAR` 真凹，半平面/条带构造表达不了凹轮廓（扇形层近似还与 `FAN` 撞车），维持不接（见 [`animation-roadmap.md` §4](./animation-roadmap.md#4-明确不做防止重复讨论)）。非法值静默回落 `false` |
-| `darkClassName` | `string` | 暗色类名，默认 `dark`（与 next-themes / color-mode 默认一致） |
+| `darkClassName` | `string` | 暗色类名，默认 `dark`（与 next-themes / color-mode 默认一致）。必须是**单个 class token**，含空白或空串静默回落 `dark`（`classList.toggle('a b')` 在浏览器里直接抛错）；适配层在挂载 / 创建时锁定该值，运行中改它需要重新挂载，否则观察器与 toggle 会指向不同 class |
 | `isDark` + `onChange` | — | 同时提供 → 受控模式；都缺省 → 非受控（localStorage key 为 `THEME_STORAGE_KEY` 常量 `theme-switch-animation`，`observeThemeClass` 可带自定义 key）；只提供其一 → 契约不完整（开发环境 console.warn，按非受控工作） |
 
 返回值（React / Vue / Svelte 形态对齐：Vue 的 `isDark` / `finished` 是 Ref，Svelte 的 `trigger` 是 action、`isDark` / `finished` 是 `Readable` store）：

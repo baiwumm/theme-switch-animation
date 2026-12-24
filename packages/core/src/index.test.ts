@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import * as core from './index'
+import type { RunThemeTransitionParams, RunThemeTransitionResult, WaitForThemeSyncOptions } from './index'
 
 describe('core 公开导出', () => {
   it('运行时导出面完整（适配层依赖这些名字，删改需同步 react / vue / nuxt）', () => {
@@ -13,6 +14,7 @@ describe('core 公开导出', () => {
         'BLUR_MAX_MASK_SIZE',
         'BLUR_OPAQUE_SIGMA_FACTOR',
         'CELL_SIZE_DEFAULT',
+        'MAX_ANIMATION_DURATION',
         'MAX_BLADE_COUNT',
         'MAX_CELL_SIZE',
         'MAX_SLAT_WIDTH',
@@ -50,6 +52,7 @@ describe('core 公开导出', () => {
         'ThemeAnimationType',
         'isDevEnvironment',
         'resolveAnimationOptions',
+        'sanitizeDuration',
         // masks
         'BLINDS_FEATHER_RATIO',
         'BLINDS_MAX_FEATHER_PX',
@@ -142,5 +145,13 @@ describe('core 公开导出', () => {
   it('ThemeAnimationType 与常量与需求一致', () => {
     expect(core.ThemeAnimationType.CIRCLE).toBe('circle')
     expect(core.THEME_STORAGE_KEY).toBe('theme-switch-animation')
+  })
+
+  it('运行时边界的类型可从包根导入（审计 P1-04-5）', () => {
+    // 只做编译期断言：type-only import 解析失败会让 tsc 报错；runtime 断言确认无值导出泄漏
+    const params: RunThemeTransitionParams = { domUpdate: () => {} }
+    const result: RunThemeTransitionResult = { animated: false, finished: Promise.resolve() }
+    const syncOptions: WaitForThemeSyncOptions = { doc: {} as Document, darkClassName: 'dark', nextIsDark: true }
+    expect([params, result, syncOptions].length).toBe(3)
   })
 })
