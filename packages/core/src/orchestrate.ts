@@ -20,7 +20,7 @@ import {
   isSweepAnimationType,
 } from './masks'
 import type { RectProvider, Size } from './masks'
-import { buildAnimationCSS, injectAnimationStyle, removeAnimationStyle } from './styles'
+import { buildAnimationCSS, injectAnimationStyle, removeAnimationStyle, resolveStyleNonce } from './styles'
 import { ThemeAnimationType, resolveAnimationOptions } from './types'
 import type { ThemeAnimationOptions } from './types'
 import { hasThemeClass } from './uncontrolled'
@@ -247,7 +247,9 @@ export function runThemeTransition(params: RunThemeTransitionParams): RunThemeTr
     duration: resolved.duration,
     easing: resolved.easing,
   })
-  const node = injectAnimationStyle(doc, css)
+  // 沿用页面已有 CSP nonce（审计 P2-03）：严格策略下内联样式不带 nonce 会被浏览器静默丢弃，
+  // 表现为"点击无动画"，最难排查的那类失败。拿不到就按 'unsafe-inline' 口径工作。
+  const node = injectAnimationStyle(doc, css, resolveStyleNonce(doc))
 
   // 包一层：捕获 domUpdate 的结算值。SKIP_TRANSITION 表示新截图尚未就绪（外部主题系统
   // 超时未写入），此时浏览器结算回调后照样截图、播放一段"旧→旧"的空转动画——检测到哨兵

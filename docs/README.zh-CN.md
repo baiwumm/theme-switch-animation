@@ -211,6 +211,19 @@ export default defineNuxtConfig({
 - **Vue 转场路线**：`startViewTransition` 回调内 `await nextTick()`，截图前 DOM 已更新。
 - **Svelte 转场路线**：`startViewTransition` 回调内 `await tick()`，截图前 DOM 已更新；受控模式 `isDark` 支持布尔与 `Readable<boolean>` store，返回值 `$isDark` 恒由外部源派生（点击不乐观覆盖，动态换绑自动重建订阅）。
 
+## 🛡️ CSP
+
+转场靠注入一个 `<style>`（蒙版关键帧 + `@property` 注册）并给 `::view-transition-new(root)`
+动画 CSS 自定义属性实现，因此在严格 `Content-Security-Policy` 下需要：
+
+- **`style-src 'unsafe-inline'`，或页面已有 nonce**。文档里任一 `script` / `style` 节点带
+  `nonce` 属性（SSR 框架与 bundler 会注入）时，库会把该 nonce 复制到自己注入的 `<style>`
+  上——基于 nonce 的策略无需额外配置。
+- **`img-src data:`** —— 每个蒙版都是 `mask-image` 里引用的内联 SVG data URI。
+
+样式被拦时主题照常切换、只是没有蒙版动画；`data:` 图片被拦时该帧的蒙版不可用，想要揭示
+动画就保留 `data:`。
+
 ## 📄 License
 
 [MIT](https://github.com/baiwumm/theme-switch-animation/blob/main/LICENSE)

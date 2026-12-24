@@ -184,6 +184,21 @@ Consumers need Node >= 18; development on this repository needs Node >= 22.13 an
 Full animation runs on Chrome / Edge 111+, Safari 18+, Firefox 144+. Everywhere else — and with
 `prefers-reduced-motion: reduce` — the theme still switches, it just does not animate.
 
+## 🛡️ CSP
+
+The transition works by injecting one `<style>` element (mask keyframes + `@property`
+registration) and animating CSS custom properties on `::view-transition-new(root)`. Under a
+strict `Content-Security-Policy` that means:
+
+- **`style-src 'unsafe-inline'`, or an existing nonce.** If any `script` / `style` node already in
+  the document carries a `nonce` attribute (SSR frameworks and bundlers inject one), the library
+  copies that nonce onto its own `<style>` — a nonce-based policy then needs no configuration.
+- **`img-src data:`** — every mask is an inline SVG data URI referenced from `mask-image`.
+
+If a policy blocks the style element the theme still switches, just without the mask animation.
+Blocking `data:` images can leave the mask unusable for that frame, so keep `data:` allowed if
+you want the reveal animation.
+
 ## 📄 License
 
 [MIT](https://github.com/baiwumm/theme-switch-animation/blob/main/LICENSE)
