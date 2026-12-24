@@ -157,24 +157,107 @@ describe('uncontrolled（非受控状态：localStorage + class）', () => {
       expect(seen).toEqual([false])
     })
 
-    it('storage 事件（其它标签页切换）：同 key 触发回读，异 key 忽略', async () => {
+    const dispatchStorage = (init: StorageEventInit) => {
+      window.dispatchEvent(new StorageEvent('storage', init))
+    }
+
+    it('跨标签页 storage 事件：直接应用 event.newValue 到本页 class 并回调观察者（测试不代写 class）', async () => {
+      const seen: boolean[] = []
+      const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+      const stop = observeThemeClass(document, 'dark', (dark) => seen.push(dark))
+      expect(seen).toEqual([false])
+
+      // 模拟其它标签页写入 'dark' 后浏览器派发的 storage 事件：本页 storage 由事件源共享或仅携带 newValue
+      dispatchStorage({ key: THEME_STORAGE_KEY, newValue: 'dark', oldValue: null, storageArea: localStorage })
+      await flushObservers()
+      expect(hasThemeClass(document, 'dark')).toBe(true)
+      expect(seen).toEqual([false, true]) // MutationObserver 与同步 read 去重，不重复回调
+
+      // 反向：newValue = 'light' 移除本页 class
+      dispatchStorage({ key: THEME_STORAGE_KEY, newValue: 'light', oldValue: 'dark', storageArea: localStorage })
+      await flushObservers()
+      expect(hasThemeClass(document, 'dark')).toBe(false)
+      expect(seen).toEqual([false, true, false])
+
+      // 事件处理器不得回写 localStorage（无跨标签回环），且 storage 事件不改变浏览器自身已有存储值以外的内容
+      expect(setItemSpy).not.toHaveBeenCalled()
+      stop()
+    })
+
+    it('storage 事件只处理匹配的 storageArea 与 key：sessionStorage / 无关 key 忽略', async () => {
       const seen: boolean[] = []
       const stop = observeThemeClass(document, 'dark', (dark) => seen.push(dark))
 
-      window.dispatchEvent(new StorageEvent('storage', { key: 'other-key' }))
+      // storageArea 为 sessionStorage → 忽略
+      dispatchStorage({ key: THEME_STORAGE_KEY, newValue: 'dark', storageArea: sessionStorage })
+      await flushObservers()
+      expect(hasThemeClass(document, 'dark')).toBe(false)
+      expect(seen).toEqual([false])
+
+      // 异 key → 忽略（即便 newValue 合法）
+      dispatchStorage({ key: 'other-key', newValue: 'dark', storageArea: localStorage })
+      await flushObservers()
+      expect(hasThemeClass(document, 'dark')).toBe(false)
+      expect(seen).toEqual([false])
+
+      // storageArea 省略（null，如合成事件）但 key 正确 → 应用
+      dispatchStorage({ key: THEME_STORAGE_KEY, newValue: 'dark' })
+      await flushObservers()
+      expect(hasThemeClass(document, 'dark')).toBe(true)
+      expect(seen).toEqual([false, true])
+      stop()
+    })
+
+    it('removeItem（newValue=null）、clear()（key=null）与非法/未知值：不改本页主题、不崩、不回写存储', async () => {
+      localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+      applyThemeClass(document, true, 'dark')
+      const seen: boolean[] = []
+      const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+      const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem')
+      const clearSpy = vi.spyOn(Storage.prototype, 'clear')
+      const stop = observeThemeClass(document, 'dark', (dark) => seen.push(dark))
+
+      for (const init of [
+        { key: THEME_STORAGE_KEY, newValue: null, oldValue: 'dark', storageArea: localStorage },
+        { key: null, newValue: null, storageArea: localStorage },
+        { key: THEME_STORAGE_KEY, newValue: 'blue', oldValue: 'dark', storageArea: localStorage },
+        { key: THEME_STORAGE_KEY, newValue: '', oldValue: 'dark', storageArea: localStorage },
+        { key: THEME_STORAGE_KEY, newValue: 'system', oldValue: 'dark', storageArea: localStorage },
+      ]) {
+        dispatchStorage(init)
+        await flushObservers()
+        expect(hasThemeClass(document, 'dark')).toBe(true)
+        expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+      }
+      expect(seen).toEqual([true])
+      expect(setItemSpy).not.toHaveBeenCalled()
+      expect(removeItemSpy).not.toHaveBeenCalled()
+      expect(clearSpy).not.toHaveBeenCalled()
+      stop()
+    })
+
+    it('自定义 key：只响应该 key 的 storage 事件', async () => {
+      const seen: boolean[] = []
+      const stop = observeThemeClass(document, 'dark', (dark) => seen.push(dark), 'custom-theme-key')
+      dispatchStorage({ key: THEME_STORAGE_KEY, newValue: 'dark', storageArea: localStorage })
       await flushObservers()
       expect(seen).toEqual([false])
 
-      localStorage.setItem(THEME_STORAGE_KEY, 'dark')
-      window.dispatchEvent(new StorageEvent('storage', { key: THEME_STORAGE_KEY }))
+      dispatchStorage({ key: 'custom-theme-key', newValue: 'dark', storageArea: localStorage })
       await flushObservers()
-      expect(seen).toEqual([false]) // class 未变：回读去重，不重复回调
-
-      document.documentElement.classList.add('dark')
-      window.dispatchEvent(new StorageEvent('storage', { key: THEME_STORAGE_KEY }))
-      await flushObservers()
+      expect(hasThemeClass(document, 'dark')).toBe(true)
       expect(seen).toEqual([false, true])
       stop()
+    })
+
+    it('停止观察后：storage 事件不再改变 class 或触发回调', async () => {
+      const seen: boolean[] = []
+      const stop = observeThemeClass(document, 'dark', (dark) => seen.push(dark))
+      stop()
+      dispatchStorage({ key: THEME_STORAGE_KEY, newValue: 'dark', storageArea: localStorage })
+      await flushObservers()
+      expect(hasThemeClass(document, 'dark')).toBe(false)
+      expect(seen).toEqual([false])
     })
   })
 })

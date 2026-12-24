@@ -84,6 +84,9 @@ describe('useThemeAnimation（Vue composable）', () => {
   beforeEach(() => {
     localStorage.clear()
     html().className = ''
+    html().removeAttribute('data-theme')
+    html().removeAttribute('data-color-mode')
+    html().removeAttribute('data-mode')
     delete (document as unknown as Record<string, unknown>).startViewTransition
   })
 
@@ -216,6 +219,37 @@ describe('useThemeAnimation（Vue composable）', () => {
     })
   })
 
+  it('跨标签页同步（storage 事件 newValue）：按钮文案与 html class 同步变化，不代写 localStorage（P0-03）', async () => {
+    const { Host } = makeHost()
+    document.body.innerHTML = '<div id="app"></div>'
+    const wrapper = mount(Host, { attachTo: '#app' })
+    await flush()
+    expect(getButton().textContent).toBe('☀️')
+
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: 'dark', storageArea: localStorage }),
+    )
+    await flush()
+    expect(getButton().textContent).toBe('🌙')
+    expect(html().classList.contains('dark')).toBe(true)
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: 'light', storageArea: localStorage }),
+    )
+    await flush()
+    expect(getButton().textContent).toBe('☀️')
+    expect(html().classList.contains('dark')).toBe(false)
+
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: 'blue', storageArea: localStorage }),
+    )
+    await flush()
+    expect(getButton().textContent).toBe('☀️')
+    expect(html().classList.contains('dark')).toBe(false)
+    wrapper.unmount()
+  })
+
   describe('受控模式（§5.2 / §5.4）', () => {
     it('isDark + onChange 同时提供：点击只调 onChange，不碰 localStorage、不自行改 class', async () => {
       installFakeViewTransition({ autoRun: true })
@@ -316,6 +350,102 @@ describe('useThemeAnimation（Vue composable）', () => {
       expect(html().getAttribute('data-theme')).toBe('dark')
       expect(html().classList.contains('dark')).toBe(false)
       expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('纯 data-theme 暗→亮异步更新：外部未写 light 前不得判同步，写入后完成且不碰 class/storage（P0-02）', async () => {
+      html().setAttribute('data-theme', 'dark')
+      const skipTransition = vi.fn()
+      const updates: Array<() => void | Promise<unknown>> = []
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: (update: () => void | Promise<unknown>): ViewTransitionLike => {
+          updates.push(update)
+          return { finished: Promise.resolve(), skipTransition }
+        },
+      })
+      const { Host, options } = makeHost({ isDark: true, onChange: () => {} })
+      const calls: boolean[] = []
+      options.onChange = (next) => calls.push(next as boolean)
+      document.body.innerHTML = '<div id="app"></div>'
+      const wrapper = mount(Host, { attachTo: '#app' })
+      await flush()
+
+      await getButton().click()
+      expect(updates).toHaveLength(1)
+      let updateSettled = false
+      const updateDone = Promise.resolve(updates[0]!()).then(() => {
+        updateSettled = true
+      })
+      await new Promise((r) => setTimeout(r, 50))
+      expect(calls).toEqual([false])
+      expect(updateSettled).toBe(false)
+      expect(html().getAttribute('data-theme')).toBe('dark')
+
+      html().setAttribute('data-theme', 'light')
+      options.isDark = false
+      await updateDone
+      expect(updateSettled).toBe(true)
+      expect(skipTransition).not.toHaveBeenCalled()
+      await flush()
+      expect(html().getAttribute('data-theme')).toBe('light')
+      expect(html().classList.contains('dark')).toBe(false)
+      expect(getButton().textContent).toBe('☀️')
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('纯 data-theme 暗→亮端到端（onChange 后 30ms 异步写属性）：协议等属性到位后完成', async () => {
+      html().setAttribute('data-theme', 'dark')
+      installFakeViewTransition({ autoRun: true })
+      const { Host, options } = makeHost({ isDark: true })
+      options.onChange = (next) => {
+        setTimeout(() => {
+          html().setAttribute('data-theme', next ? 'dark' : 'light')
+          options.isDark = next
+        }, 30)
+      }
+      document.body.innerHTML = '<div id="app"></div>'
+      const wrapper = mount(Host, { attachTo: '#app' })
+      await flush()
+      expect(getButton().textContent).toBe('🌙')
+
+      await getButton().click()
+      await new Promise((r) => setTimeout(r, 120))
+      await flush()
+      expect(html().getAttribute('data-theme')).toBe('light')
+      expect(getButton().textContent).toBe('☀️')
+      expect(html().classList.contains('dark')).toBe(false)
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('纯 data-theme 暗→亮外部始终不写 light：300ms 超时 SKIP_TRANSITION 安全降级', async () => {
+      html().setAttribute('data-theme', 'dark')
+      const skipTransition = vi.fn()
+      const updates: Array<() => void | Promise<unknown>> = []
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: (update: () => void | Promise<unknown>): ViewTransitionLike => {
+          updates.push(update)
+          return { finished: Promise.resolve(), skipTransition }
+        },
+      })
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { Host } = makeHost({ isDark: true, onChange: () => {} })
+      document.body.innerHTML = '<div id="app"></div>'
+      const wrapper = mount(Host, { attachTo: '#app' })
+      await flush()
+
+      await getButton().click()
+      await updates[0]!()
+      expect(skipTransition).toHaveBeenCalledTimes(1)
+      expect(html().getAttribute('data-theme')).toBe('dark')
+      expect(html().classList.contains('dark')).toBe(false)
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+      warn.mockRestore()
       wrapper.unmount()
     })
 

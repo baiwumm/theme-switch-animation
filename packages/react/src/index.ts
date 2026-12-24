@@ -66,7 +66,8 @@ function resolveMode(options: UseThemeAnimationOptions): ThemeSwitchMode {
  *
  * **受控模式**（`isDark` + `onChange` 同时提供，§5.2 / §5.4）：库不碰 localStorage、不自行改
  * class，只做两件事——注入动画样式；在转场回调内调用 `onChange(next)` 并等待外部主题系统
- * 把 DOM 真实改写（class 翻转或 data-* 变化，300ms 超时兜底）后再让浏览器截图。
+ * 把 DOM 真实改写（class 与已知主题属性 data-theme / data-color-mode / data-mode 均无冲突地到达目标，
+ * 300ms 超时兜底）后再让浏览器截图。
  * 超时未同步时跳过动画直切（SKIP_TRANSITION），不播放"旧→旧"的空转动画。
  *
  * 切换在 `startViewTransition` 回调内完成；非受控模式额外用 `flushSync` 强制 React 同步提交，

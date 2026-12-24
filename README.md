@@ -30,7 +30,7 @@ Next.js (App Router), Nuxt 3+.
 - 🔀 **Cross-framework** — one framework-agnostic core, thin adapters: React hook, Vue composable, Svelte action + stores, Nuxt module with auto-imports.
 - 🎨 **15 mask animations** — circle / polygon family, strips, scan, cell grid, ripple, clock sweep, fan, curtain; see the table below.
 - 🔌 **Controlled mode** — works with `next-themes` and `@nuxtjs/color-mode`; the library never owns your theme state.
-- 🔄 **Multi-instance & cross-tab sync** — in uncontrolled mode `isDark` mirrors the `<html>` class; other tabs sync over `storage`.
+- 🔄 **Multi-instance & cross-tab sync** — in uncontrolled mode `isDark` mirrors the `<html>` class; other tabs write `localStorage` and this tab applies a valid `event.newValue` (`'dark'` / `'light'`) to its own `<html>` class via `storage` (no `localStorage` write-back, so no ping-pong loop; `removeItem` / `clear()` / invalid values leave the current DOM theme unchanged).
 - 🛟 **Graceful degradation** — no View Transitions, SSR, or `prefers-reduced-motion: reduce` → instant switch, state always correct.
 
 ## 📦 Install
@@ -75,7 +75,10 @@ const { ref, toggleTheme } = useThemeAnimation({
 
 The library does not touch `localStorage` or the `<html>` class; it waits for your theme system to
 write the DOM before taking the screenshot, and falls back to an instant switch if that takes longer
-than 300 ms.
+than 300 ms. "Synced" means no conflict between the known signals: `class` plus the known theme
+attributes `data-theme` / `data-color-mode` / `data-mode` (other `data-*` attributes are ignored), and
+if a known attribute is present its value must match the target — so a `data-theme="dark"` attribute
+switching to light never resolves early just because there is no `dark` class.
 
 ### 💚 Vue 3
 
@@ -109,8 +112,10 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 ```
 
 `trigger` is an action (`use:trigger`), and `isDark` / `finished` are readable stores. Svelte 4 uses
-`on:click` instead of `onclick`. In controlled mode `isDark` accepts a boolean (read lazily from
-options) or a `Readable<boolean>` store.
+`on:click` instead of `onclick`. In controlled mode `isDark` accepts a boolean or a `Readable<boolean>`
+store, and `$isDark` is always derived from that external source: clicks only call `onChange` (no optimistic
+override when `onChange` is a no-op or throws), external boolean edits and `boolean ↔ store` rebinding
+re-subscribe without leaking old stores, and controlled ↔ uncontrolled switching is supported.
 
 ### 💚 Nuxt 3+
 
@@ -154,7 +159,10 @@ orthogonal to `direction` (which decides the axis) and applies to the 11 types m
 | `darkClassName` | `string` | `'dark'` | matches the next-themes / color-mode default |
 | `isDark` + `onChange` | — | — | both present → controlled mode |
 
-Type-specific: `blurAmount` (2, positive finite), `slatWidth` (72, 16–200), `cellSize` (64, 16–200),
+Type-specific: `blurAmount` (2, positive finite; `CIRCLE_BLUR` only — the end-frame `mask-size` is derived from
+the farthest-corner distance plus a 3σ blur margin so the final frame is fully opaque at every corner, and
+when the required size exceeds the 16384px size budget the effective blur is reduced rather than leaving
+under-covered corners; extreme blur values without a 3σ solid core degrade to a plain circle), `slatWidth` (72, 16–200), `cellSize` (64, 16–200),
 `cellShape` (`'square' | 'dot'`, default `'square'`), `waveWidth` (18, 8–60), `bladeCount`
 (8, 4–16 integer). Unknown or out-of-range values silently fall back to the default.
 

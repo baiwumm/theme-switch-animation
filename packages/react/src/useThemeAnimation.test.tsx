@@ -42,6 +42,9 @@ describe('useThemeAnimation（非受控模式）', () => {
   beforeEach(() => {
     localStorage.clear()
     html().className = ''
+    html().removeAttribute('data-theme')
+    html().removeAttribute('data-color-mode')
+    html().removeAttribute('data-mode')
     delete (document as unknown as Record<string, unknown>).startViewTransition
   })
 
@@ -189,6 +192,41 @@ describe('useThemeAnimation（非受控模式）', () => {
       expect(getToggle(a).textContent).toBe('☀️')
       expect(getToggle(b).textContent).toBe('☀️')
       expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+    })
+
+    it('跨标签页同步（storage 事件 newValue）：按钮文案与 html class 同步变化，不代写 localStorage（P0-03）', async () => {
+      const { container } = render(<ThemeButton />)
+      const button = getToggle(container)
+      expect(button.textContent).toBe('☀️')
+
+      await act(async () => {
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: 'dark', storageArea: localStorage }),
+        )
+      })
+      expect(button.textContent).toBe('🌙')
+      expect(html().classList.contains('dark')).toBe(true)
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+
+      await act(async () => {
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: 'light', storageArea: localStorage }),
+        )
+      })
+      expect(button.textContent).toBe('☀️')
+      expect(html().classList.contains('dark')).toBe(false)
+
+      // 非法值与 removeItem 保持当前状态（这里 light），不误改
+      await act(async () => {
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: 'blue', storageArea: localStorage }),
+        )
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: null, storageArea: localStorage }),
+        )
+      })
+      expect(button.textContent).toBe('☀️')
+      expect(html().classList.contains('dark')).toBe(false)
     })
 
     it('受控实例的切换不影响非受控实例（事实源只对非受控镜像生效）', () => {
@@ -383,6 +421,117 @@ describe('useThemeAnimation（非受控模式）', () => {
       } finally {
         disconnect.mockRestore()
       }
+    })
+
+    it('纯 data-theme 暗→亮异步更新：外部未写 light 前不得判同步，写入后完成且不碰 class/storage（P0-02）', async () => {
+      html().setAttribute('data-theme', 'dark')
+      const skipTransition = vi.fn()
+      const updates: Array<() => void | Promise<void>> = []
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: (update: () => void | Promise<void>): ViewTransitionLike => {
+          updates.push(update)
+          return { finished: Promise.resolve(), skipTransition }
+        },
+      })
+      const calls: boolean[] = []
+      const { container } = render(
+        <ThemeButton
+          options={{
+            isDark: true,
+            onChange: (next) => {
+              calls.push(next)
+            },
+          }}
+        />,
+      )
+
+      fireEvent.click(getToggle(container))
+      expect(updates).toHaveLength(1)
+
+      let updateSettled = false
+      const updateDone = Promise.resolve(updates[0]!()).then(() => {
+        updateSettled = true
+      })
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(calls).toEqual([false])
+      expect(updateSettled).toBe(false) // 缺 dark class ≠ 已切亮：属性仍 dark，必须继续等
+      expect(html().getAttribute('data-theme')).toBe('dark')
+      expect(skipTransition).not.toHaveBeenCalled()
+
+      // 外部系统异步写入 data-theme="light"
+      html().setAttribute('data-theme', 'light')
+      await act(async () => {
+        await updateDone
+      })
+      expect(updateSettled).toBe(true)
+      expect(skipTransition).not.toHaveBeenCalled()
+      expect(html().getAttribute('data-theme')).toBe('light')
+      expect(html().classList.contains('dark')).toBe(false)
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+    })
+
+    it('纯 data-theme 暗→亮端到端（onChange 后 30ms 异步写属性）：协议等属性到位后完成', async () => {
+      html().setAttribute('data-theme', 'dark')
+      installFakeViewTransition({ autoRun: true })
+      function AsyncAttrHost() {
+        const [dark, setDark] = useState(true)
+        return (
+          <ThemeButton
+            options={{
+              isDark: dark,
+              onChange: (next) => {
+                setTimeout(() => {
+                  html().setAttribute('data-theme', next ? 'dark' : 'light')
+                  setDark(next)
+                }, 30)
+              },
+            }}
+          />
+        )
+      }
+      const { container } = render(<AsyncAttrHost />)
+      fireEvent.click(getToggle(container))
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 120))
+      })
+      expect(html().getAttribute('data-theme')).toBe('light')
+      expect(getToggle(container).textContent).toBe('☀️')
+      expect(html().classList.contains('dark')).toBe(false)
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+    })
+
+    it('纯 data-theme 暗→亮外部始终不写 light：300ms 超时 SKIP_TRANSITION 安全降级', async () => {
+      html().setAttribute('data-theme', 'dark')
+      const skipTransition = vi.fn()
+      const updates: Array<() => void | Promise<void>> = []
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: (update: () => void | Promise<void>): ViewTransitionLike => {
+          updates.push(update)
+          return { finished: Promise.resolve(), skipTransition }
+        },
+      })
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const calls: boolean[] = []
+      const { container } = render(
+        <ThemeButton options={{ isDark: true, onChange: (next) => { calls.push(next) } }} />,
+      )
+
+      fireEvent.click(getToggle(container))
+      await act(async () => {
+        await updates[0]!()
+      })
+      expect(calls).toEqual([false])
+      expect(skipTransition).toHaveBeenCalledTimes(1)
+      expect(html().getAttribute('data-theme')).toBe('dark')
+      expect(html().classList.contains('dark')).toBe(false)
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+      warn.mockRestore()
     })
 
     it('契约完整或都缺省时不告警；生产环境不告警', () => {

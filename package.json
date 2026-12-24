@@ -79,6 +79,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "verify:package": "node scripts/verify-package.mjs",
+    "verify:blur-coverage": "node scripts/verify-blur-coverage.mjs",
+    "verify:cross-tab": "node scripts/verify-cross-tab.mjs",
     "changeset": "changeset",
     "version": "changeset version"
   },

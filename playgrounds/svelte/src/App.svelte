@@ -4,6 +4,7 @@
   import { ThemeAnimationDirection, ThemeAnimationType, observeThemeClass } from 'theme-switch-animation/svelte'
   import type { ThemeAnimationCellShape } from 'theme-switch-animation/svelte'
 
+  import ControlledDemo from './ControlledDemo.svelte'
   import ThemeButton from './ThemeButton.svelte'
 
   const ANIMATION_TYPES: Array<{
@@ -112,6 +113,7 @@
       />
     {/each}
   </div>
+  <ControlledDemo />
   <p class="note">
     View Transitions API 支持范围：Chrome / Edge 111+、Safari 18+、Firefox 144+；不支持的浏览器或系统开启
     “减少动态效果”时自动降级为直接切换（状态仍然正确）。

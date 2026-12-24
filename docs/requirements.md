@@ -136,22 +136,29 @@ theme-switch-animation/                  # 仓库名 = 包名
 
 ### 5.3 行为契约
 
-- **非受控（默认）**：库内部管理状态——读写 `localStorage`（key 为 `'theme-switch-animation'`），并在转场回调内同步 toggle `documentElement` 上的 `darkClassName`。开箱即用。
-- **受控**：库**不碰 localStorage、不自己改 class**，只做两件事：注入动画样式；在 `startViewTransition` 回调里调用 `onChange(next)` 并等 DOM 真实变化后让浏览器截图。
-- **返回值**：React 版 `{ ref, toggleTheme, isDark, finished }`；Vue 版 `{ triggerRef, toggleTheme, isDark, finished }`（`triggerRef` 避免与 Vue 的 `ref` 解构冲突；Vue 的 `isDark` / `finished` 是 Ref）；Svelte 版 `{ trigger, toggleTheme, isDark, finished }`（v1.28：`trigger` 为 action 挂 `use:trigger`；`isDark` / `finished` 为 `Readable` store，模板里 `$isDark` / `$finished`）。`finished` 是最近一次切换动画的结束 Promise，库内已消化 rejection，快速连点不产生 `unhandledrejection`。
+- **非受控（默认）**：库内部管理状态——读写 `localStorage`（key 为 `'theme-switch-animation'`），并在转场回调内同步 toggle `documentElement` 上的 `darkClassName`。开箱即用。同页多实例与跨标签页共享 `<html>` class 事实源：同页靠 `MutationObserver` 镜像；跨标签页靠 `storage` 事件——校验 `storageArea`（本页 `localStorage` 或空）与 `key`（本 key 或 `clear()` 的 `null`）后，把合法 `event.newValue`（`'dark'` / `'light'`）应用到本页 class，**不回写 localStorage**（杜绝跨标签回环）；`removeItem`、`clear()`、非法值与未知主题值保持本页当前主题不变（v1.29 修正，此前只回读本页 class 未应用 `newValue`）。
+- **受控**：库**不碰 localStorage、不自己改 class**，只做两件事：注入动画样式；在 `startViewTransition` 回调里调用 `onChange(next)` 并等 DOM 真实变化（class 与已知主题属性无冲突地到达目标，§5.4）后让浏览器截图。
+- **返回值**：React 版 `{ ref, toggleTheme, isDark, finished }`；Vue 版 `{ triggerRef, toggleTheme, isDark, finished }`（`triggerRef` 避免与 Vue 的 `ref` 解构冲突；Vue 的 `isDark` / `finished` 是 Ref）；Svelte 版 `{ trigger, toggleTheme, isDark, finished }`（v1.28：`trigger` 为 action 挂 `use:trigger`；`isDark` / `finished` 为 `Readable` store，模板里 `$isDark` / `$finished`）。**Svelte 受控模式下 `$isDark` 恒由外部 `isDark` / store 派生**：点击只调用 `onChange`、不乐观覆盖；`onChange` 空操作或抛错时保持外部真值；boolean↔store / store↔新 store 换绑与受控↔非受控切换均重新建立订阅并退订旧源（v1.29 修正）。`finished` 是最近一次切换动画的结束 Promise，库内已消化 rejection，快速连点不产生 `unhandledrejection`。
 
 ### 5.4 受控模式同步协议（v1.1 修订 #1）
 
 **背景**：next-themes / color-mode 都是**异步**把 class 写到 `<html>`（React passive effect / Nuxt 插件 watch），直接 `onChange()` 后立刻返回会截到旧主题。受控模式下类名归属外部，库只能**等**而不是替它写。
 
-**协议**（core 层实现，两个适配层复用）：
+**协议**（core 层实现，React / Vue / Svelte 三个适配层复用；v1.29 修正事实源判定）：
 
 ```
 startViewTransition 回调返回的 Promise 内：
   1. 调用 onChange(next)
-  2. 建立 MutationObserver 监听 documentElement 的 class + data-* 属性
-  3. 观察到 darkClassName 翻转（或任意 data 属性变化）→ resolve
-  4. 兜底：300ms 超时也 resolve（外部系统异常时降级为无动画直切，不悬挂）
+  2. 建立 MutationObserver 监听 documentElement 的 class 与已知主题属性
+     （data-theme / data-color-mode / data-mode，不含任意 data-*）
+  3. 满足全部条件 → resolve(true)：
+     - 所有已存在的已知主题属性值都与目标相符（dark → 'dark' / darkClassName，light → 'light'）；
+       任一已知属性存在且与目标冲突（如切亮时 data-theme 仍是 'dark'）即视为未同步，
+       不允许因"缺 dark class"而提前成功（纯属性暗→亮假同步修复，P0-02）；
+     - 切亮目标下不存在 dark class（属性已到 light 但 class 仍是 dark 时继续等）；
+     - 且（class 符合目标 或 至少一个已知主题属性在场）。
+  4. 兜底：300ms 超时再复查一次，仍未达成 → resolve(false)（调用方返回 SKIP_TRANSITION
+     跳过转场直切，不播放"旧→旧"空转）；无 MutationObserver 且未立即达成 → 立即 resolve(false)
 ```
 
 **v1.1 修订内容**：
@@ -278,7 +285,7 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 - **CIRCLE**：`getBoundingClientRect` 取触发元素中心，`Math.hypot` 算到视口四角最大距离定蒙版终值；SVG data-URI 圆形蒙版从 `mask-size: 0` 长到 `2.1 × maxRadius`（留余量防角落锯齿）。
 - **形状家族（v1.5：SQUARE / DIAMOND / RECTANGLE / HEXAGON / TRIANGLE / STAR）**：与 CIRCLE 同构（SVG data-URI 多边形蒙版从触发点 0 长到终尺寸），形状观感对齐 magicui（六边形/三角形/星形顶点朝上、星形内顶点半径比 0.42）。终尺寸按各形状**内切半径盖住视口最远角**计算：SQUARE/RECTANGLE 用轴对齐半边界 × 1.05；DIAMOND/HEXAGON 用 `√2 × 1.05 × maxRadius` 外接圆；TRIANGLE 外接圆 `2.2 × maxRadius`（内切半径 1.1×）；STAR 外接圆 `2.5 × maxRadius`（内凹谷半径 0.42 × 2.5 = 1.05×）——**有意大于 magicui**：它的星形凹谷盖不住视口角落（clip-path 随转场组销毁所以它可接受），本库 mask 在样式移除前持续生效（fill both），必须保证完全覆盖。RECTANGLE 贴合视口宽高比（实心矩形蒙版 `preserveAspectRatio="none"`）。
-- **CIRCLE_BLUR（v1.5，桌面真机反馈后修正）**：`feGaussianBlur` **烘焙进 SVG data-URI 蒙版本身**（非 CSS filter，Safari 兼容性同其余类型）；模糊蒙版**只挂新截图层**，旧截图层完整垫底——蒙版外是旧主题，直到模糊圆扫过（若两层同蒙版，透明区露出的是已翻转的实时页面，主题会瞬间全变）。强度由 `blurAmount`（默认 2，×1.2 得 stdDeviation）控制；终尺寸 `max(4 × (长边+200), 2.5 × maxRadius)` 封顶 8000px 防超大屏 GPU 纹理过大。技术参考 `useBlurCircleTheme`（next-daily-hot；其 old 层的 maskScale 动画无 mask-image，实为无效代码，勿照抄"双层同蒙版"的误读）。
+- **CIRCLE_BLUR（v1.5，桌面真机反馈后修正）**：`feGaussianBlur` **烘焙进 SVG data-URI 蒙版本身**（非 CSS filter，Safari 兼容性同其余类型）；模糊蒙版**只挂新截图层**，旧截图层完整垫底——蒙版外是旧主题，直到模糊圆扫过（若两层同蒙版，透明区露出的是已翻转的实时页面，主题会瞬间全变）。强度由 `blurAmount`（默认 2，×1.2 得 stdDeviation）控制；末帧终尺寸按**最远角距离 + 3σ 模糊实心余量**反推（`solidRadius = endSize × (25 − 3σ) / 100 ≥ maxRadius + 2px`），与观感下限 `min(4 × (长边+200), 8000)` 取大；尺寸预算上限 `BLUR_MAX_MASK_SIZE` 调整为 16384px，且**不再静默截断覆盖**——覆盖尺寸超上限时先降有效模糊强度保住实心核，连不模糊纯圆都放不下（视口对角半径 > 4096px 的极端角落触发）才突破尺寸上限，极端模糊（`σ` 占名义半径过大、3σ 后无实心核，如 blurAmount ≥ 7）退化为 `blur=0` 纯圆。公式统一收口在 `getBlurCircleEndState`（正向与反向羽化共用，反向羽化 = 有效 `stdDeviation × endSize / 100`）。（v1.29 修订，审计 P0-01）技术参考 `useBlurCircleTheme`（next-daily-hot；其 old 层的 maskScale 动画无 mask-image，实为无效代码，勿照抄"双层同蒙版"的误读）。
 - **BLINDS / SCAN / QR_GRID（v1.6，属性驱动揭开）**：仓库首批"注册属性驱动"的常规类型，与 `CIRCLE + reverse` 的洞式蒙版同一机制——`@property --theme-switch-reveal`（`REVEAL_VAR`，`syntax: "<length>"`、`inherits: false`）注册后，蒙版盒子完全静止、keyframes 只动该属性，引用它的 `mask-image` 渐变逐帧重新解析（`mask-image` 本身不可动画）。三者均**无触发点、不消费 `ref` 中心**；旧截图层完整垫底、蒙版挂新层。v1.15 起 `QR_GRID` 的格距由 `cellSize`（区间 `[16, 200]`，默认 64）控制、格子形状由 `cellShape` 选择：`'square'`（默认）维持双层 `intersect` 方块格；`'dot'` 切换为**单层平铺 `radial-gradient` 圆点格**——圆从每格中心同步生长，`radial-gradient(circle, #000 0 var, transparent calc(var + 软边))`、`mask-size` = 格距、`repeat` 平铺，**免 `@supports`**（不需要 intersect，完全复用 `buildRevealAnimationCSS`，styles.ts 零改动）。末帧覆盖数学：相邻圆心距 = 格距，圆要盖住整格需半径 ≥ 半对角线，故 `to = ceil(格距 × √2 / 2)`（**直径终值 ≥ 格距 × √2**）；`from = -软边` 首帧圆半径为负被 stop 单调化夹成零宽。**`direction` 对圆点格静默**：单层平铺没有推进轴，四向的圆都是同步生长（方块格的方向感来自 lead 层起始边生长，圆点格没有这一层）——探针四向注入 CSS 逐字节一致；静默正是不撞约束 4 的原因（它是既有类型的参数变体而非新类型）。
 - **BLINDS**：叶片宽 `slatWidth`（默认 72）的条带平铺（`mask-repeat: repeat`），每根叶片的不透明段从 `-feather` 长到 `slatWidth`；软边 `feather = min(20, round(slatWidth × 0.28))`（`BLINDS_FEATHER_RATIO` / `BLINDS_MAX_FEATHER_PX`），超出叶片边界的部分被平铺裁掉，形成相邻叶片硬边相接的百叶窗观感。`direction` 决定渐变角与平铺轴（LTR/RTL 竖条沿 x、TTB/BTT 横条沿 y）。
 - **SCAN**：单层满铺（`no-repeat`），实心段之后跟一条 12px、α=0.4 的前缘光束 + 4px 渐隐尾（`SCAN_BAND_WIDTH_PX` / `SCAN_BAND_ALPHA` / `SCAN_FADE_WIDTH_PX`）；`to = 推进轴全长 + 光束总宽`，保证末帧实心段盖满视口、光束整体扫出画面（覆盖余量同 CIRCLE 的哲学）。
@@ -342,6 +349,15 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
     - **受控模式**：`isDark` 同时支持布尔（懒读 options）与 `Readable<boolean>` store；`onChange` 与 DOM 同步协议复用 core 的 `waitForThemeSync`。
 
 ## 10. 修订记录
+
+### v1.29（未发版，2026-12-22 审计修复分支）
+
+> 本条目随 `fix/audit-2026-12-22` 分支的修复提交逐项累加；修复计划见 `docs/archive/audit-2026-12-22-remediation-plan.md`（历史报告与计划归档不改写）。
+
+1. **P0-01 CIRCLE_BLUR 末帧覆盖（§7）**：终尺寸由 `min(8000, max(4×(长边+200), 2.5×maxRadius))` 改为「最远角距离 + 3σ 模糊实心余量」与旧观感下限 `min(4×(长边+200), 8000)` 取大，`BLUR_MAX_MASK_SIZE` 由 8000 调整为 16384 且不再静默截断覆盖（冲突时先降有效模糊强度，纯圆都放不下时突破尺寸上限，无 3σ 实心核的极端模糊退化为不模糊圆）。新增导出 `getBlurCircleEndState` / `getBlurCircleSolidRadius` / `BLUR_CIRCLE_RADIUS_RATIO` / `BLUR_OPAQUE_SIGMA_FACTOR`（类型 `BlurCircleEndState`），反向羽化改用同一函数的有效 `stdDeviation × endSize / 100`。新增 `scripts/verify-blur-coverage.mjs` 做真实浏览器 `t=1` 末帧 alpha 取证。理由：旧公式在 800×600 角落只给名义半径 1000 = 最远角距离（圆边 α≈0.5），实测四角残留最大 132/255；1920×1080 角落与 4000×3000 实测 minAlpha 0.125 / 0。
+2. **P0-02 属性受控暗→亮假同步（§5.3 / §5.4）**：`waitForThemeSync` 事实源判定由「class 符合目标 **或** 属性符合目标」改为**无冲突才确认**：所有已存在的已知主题属性（`data-theme` / `data-color-mode` / `data-mode`）值必须与目标相符（任一冲突即继续等，哪怕缺 dark class），切亮时 dark class 仍挂在 `<html>` 上也算未达成。同步修正 requirements §5.3 / §5.4 与 React / Vue / Svelte 注释里"任意 `data-*` 变化即完成""超时也 resolve"的过期描述。
+3. **P0-03 跨标签页同步（§5.3）**：`observeThemeClass` 的 `storage` 处理器由「仅回读本页 class」改为按策略应用 `event.newValue`——校验 `storageArea` 与 `key` 后把 `'dark'` / `'light'` 写入本页 `<html>` class（不回写 localStorage，不制造跨标签回环），并同步回读通知观察者（与 MutationObserver 去重）；`removeItem` / `clear()` / 非法与未知主题值不改本页 class、保持当前主题。删除 `uncontrolled.test.ts` 中"收到 storage 事件后仍保持 false、再由测试手工加 class"的错误断言；新增 `scripts/verify-cross-tab.mjs` 用同一浏览器上下文里的两个独立 Page 验收（测试不触碰目标页 class）。
+4. **P0-04 Svelte 受控状态与动态订阅（§5.3）**：`createThemeAnimation` 受控返回值不再在点击时 `isDark.set(next)` 乐观覆盖，改由外部 `options.isDark` / `Readable<boolean>` store 派生——`onChange` 空操作或抛错时 `$isDark` 保持外部真值，抛错经 `finished` 拒绝（库内已挂静默 catch，不产生未处理 rejection）。动态订阅统一由 `syncFromExternal` 幂等重建（`onMount` 建立/清理，组件 `afterUpdate` 恒生效；50ms 兜底轮询只在**拦不住**的受控源上启用——只读 getter（Svelte 5 `$props()` / 纯 getter）、冻结对象、Proxy trap 回滚，普通可变对象由 `isDark` / `onChange` 字段描述符拦截在赋值当拍同步、不挂空转定时器，卸载恢复原描述符），支持 boolean→store、store→boolean、store→新 store（旧 store 退订不泄漏）与受控↔非受控切换（非受控恢复 `observeThemeClass` 镜像 class 与 storage 写入）。`onMount` 之外的 `afterUpdate` 用 `try/catch` 保护，SSR / 组件外直接调用安全。Svelte playground 新增 `ControlledDemo.svelte` 演示外部拒绝更新、抛错与独立修改外部状态。
 
 ### v1.28（2026-12-17）
 

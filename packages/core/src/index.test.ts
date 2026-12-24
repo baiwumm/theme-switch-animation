@@ -8,8 +8,10 @@ describe('core 公开导出', () => {
       [
         // types
         'BLADE_COUNT_DEFAULT',
+        'BLUR_CIRCLE_RADIUS_RATIO',
         'BLUR_MASK_DEVIATION_FACTOR',
         'BLUR_MAX_MASK_SIZE',
+        'BLUR_OPAQUE_SIGMA_FACTOR',
         'CELL_SIZE_DEFAULT',
         'MAX_BLADE_COUNT',
         'MAX_CELL_SIZE',
@@ -62,9 +64,11 @@ describe('core 公开导出', () => {
         'SCAN_BAND_WIDTH_PX',
         'SCAN_FADE_WIDTH_PX',
         'SHAPE_REVERSE_FEATHER_PX',
+        'getBlurCircleEndState',
         'getBlurCircleMaskGeometry',
         'getBlurCircleMaskImage',
         'getBlurCircleReverseRevealSpec',
+        'getBlurCircleSolidRadius',
         'getBlindsFeatherPx',
         'getCircleMaskGeometry',
         'getCircleRevertHoleGeometry',

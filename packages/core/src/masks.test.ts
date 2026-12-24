@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  BLUR_CIRCLE_RADIUS_RATIO,
   BLUR_MASK_DEVIATION_FACTOR,
   BLUR_MAX_MASK_SIZE,
+  BLUR_OPAQUE_SIGMA_FACTOR,
   CIRCLE_MASK_IMAGE,
   CIRCLE_SIZE_FACTOR,
   CLOCK_SWEEP_TAIL_DEG,
@@ -29,9 +31,11 @@ import {
   TRIANGLE_CIRCUMRADIUS_FACTOR,
   TRIANGLE_REVERSE_COVERAGE_FACTOR,
   TRIANGLE_REVERSE_INRADIUS_FACTOR,
+  getBlurCircleEndState,
   getBlurCircleMaskGeometry,
   getBlurCircleMaskImage,
   getBlurCircleReverseRevealSpec,
+  getBlurCircleSolidRadius,
   getBlindsFeatherPx,
   getBlindsRevealSpec,
   getCircleMaskGeometry,
@@ -298,19 +302,127 @@ describe('getBlurCircleMaskImage / getBlurCircleMaskGeometry（CIRCLE_BLUR）', 
     }
   })
 
-  it('终尺寸 = max(4 × (长边 + 200), 2.5 × maxRadius)，蒙版中心钉在触发点', () => {
+  it('常规中心触发保留旧观感下限 4 × (长边 + 200)，蒙版中心钉在触发点', () => {
     const geometry = getBlurCircleMaskGeometry({ x: 400, y: 300 }, viewport, 2)
-    // max(4 × (800 + 200), 2.5 × 500) = 4000
+    // 覆盖只需 2822px < 旧观感下限 4 × (800 + 200) = 4000 → 取 4000
     expect(geometry.endSize).toBe('4000px 4000px')
     expect(geometry.startSize).toBe('0px 0px')
     expect(geometry.startPosition).toBe('400px 300px')
     expect(geometry.endPosition).toBe('-1600px -1700px')
   })
 
-  it('超大视口按 BLUR_MAX_MASK_SIZE 封顶', () => {
-    expect(BLUR_MAX_MASK_SIZE).toBe(8000)
-    const geometry = getBlurCircleMaskGeometry({ x: 2000, y: 1500 }, { width: 4000, height: 3000 }, 2)
-    expect(geometry.endSize).toBe('8000px 8000px')
+  /** 从 SVG data-URI 解析实际写进蒙版的 stdDeviation，确保公式与真正下发的像素模糊一致 */
+  const stdDeviationOf = (maskImage: string): number => {
+    const m = /stdDeviation="([\d.]+)"/.exec(decodeURIComponent(maskImage))
+    if (!m) throw new Error('maskImage 缺少 stdDeviation')
+    return Number(m[1])
+  }
+  const endSizeOf = (endSize: string): number => Number(endSize.split('px')[0])
+
+  /** 正向终态覆盖断言：名义圆边含模糊余量的实心核半径 ≥ 最远角距离 + 余量，且四角都在实心核内 */
+  const expectEndStateCovers = (center: { x: number; y: number }, vp: { width: number; height: number }, blurAmount: number) => {
+    const geometry = getBlurCircleMaskGeometry(center, vp, blurAmount)
+    const endSize = endSizeOf(geometry.endSize)
+    const std = stdDeviationOf(geometry.maskImage)
+    expect(endSize).toBeLessThanOrEqual(BLUR_MAX_MASK_SIZE) // 常规与 cap 内都不得突破尺寸上限
+    expect(geometry.startSize).toBe('0px 0px')
+    const solidRadius = getBlurCircleSolidRadius(endSize, std)
+    const maxRadius = getMaxRadiusToCorners(center, vp)
+    expect(solidRadius).toBeGreaterThanOrEqual(maxRadius + 2)
+    // 名义圆半径与 σ 的比例关系：实心核 = 名义半径 − 3σ
+    const nominalRadius = endSize * BLUR_CIRCLE_RADIUS_RATIO
+    expect(solidRadius).toBeCloseTo(nominalRadius - BLUR_OPAQUE_SIGMA_FACTOR * (std * endSize) / 100, 6)
+    // 四角逐一验证（最远角只是最大值，这里直接逐角核对距离）
+    for (const [x, y] of [[0, 0], [vp.width, 0], [0, vp.height], [vp.width, vp.height]] as const) {
+      expect(Math.hypot(x - center.x, y - center.y)).toBeLessThanOrEqual(solidRadius)
+    }
+    // mask-position 保证圆心钉在触发点：position + endSize/2 = center
+    const [posX, posY] = geometry.endPosition.split(' ').map((v) => Number(v.replace('px', '')))
+    expect(posX + endSize / 2).toBeCloseTo(center.x, 2)
+    expect(posY + endSize / 2).toBeCloseTo(center.y, 2)
+    return { endSize, std }
+  }
+
+  it('800×600：触发点 (0,0) 与四角，blur 最小/默认/较大值全部末帧实心覆盖', () => {
+    const vp = { width: 800, height: 600 }
+    const centers = [
+      { x: 0, y: 0 },
+      { x: 800, y: 0 },
+      { x: 0, y: 600 },
+      { x: 800, y: 600 },
+    ]
+    for (const center of centers) {
+      for (const blurAmount of [0.5, 1, 2, 3, 5]) {
+        expectEndStateCovers(center, vp, blurAmount)
+      }
+    }
+    // (0,0) 角落默认模糊：旧公式给 4000px（名义半径 1000 = 角距离，漏模糊），新公式必须放大
+    expect(endSizeOf(getBlurCircleMaskGeometry({ x: 0, y: 0 }, vp, 2).endSize)).toBeGreaterThan(4000)
+  })
+
+  it('1920×1080：角落与偏心触发，末帧实心核均覆盖最远角', () => {
+    const vp = { width: 1920, height: 1080 }
+    for (const center of [{ x: 0, y: 0 }, { x: 1920, y: 0 }, { x: 0, y: 1080 }, { x: 1500, y: 900 }, { x: 400, y: 700 }]) {
+      for (const blurAmount of [0.5, 2, 4]) {
+        expectEndStateCovers(center, vp, blurAmount)
+      }
+    }
+    // 1920×1080 角落旧公式封顶 8000（名义半径 2000 < 2203 角距离），新公式必须 > 8000
+    expect(endSizeOf(getBlurCircleMaskGeometry({ x: 0, y: 0 }, vp, 2).endSize)).toBeGreaterThan(8000)
+  })
+
+  it('cap 场景：4000×3000 中心触发不再被 8000 静默截断；超过新 cap 时走显式降级仍保覆盖', () => {
+    expect(BLUR_MAX_MASK_SIZE).toBe(16384)
+    const big = { width: 4000, height: 3000 }
+    // 中心触发：需要 > 8000 但 < 16384，模糊强度原样保留
+    const centerCase = expectEndStateCovers({ x: 2000, y: 1500 }, big, 2)
+    expect(centerCase.endSize).toBeGreaterThan(8000)
+    expect(centerCase.std).toBe(2 * BLUR_MASK_DEVIATION_FACTOR)
+
+    // cap 与覆盖冲突场景一：4000×3000 角落触发，所需模糊蒙版 > 16384 → 降有效模糊强度、保持末帧覆盖
+    const cornerGeometry = getBlurCircleMaskGeometry({ x: 0, y: 0 }, big, 2)
+    const cornerEndSize = endSizeOf(cornerGeometry.endSize)
+    const cornerStd = stdDeviationOf(cornerGeometry.maskImage)
+    const cornerState = getBlurCircleEndState({ x: 0, y: 0 }, big, 2)
+    expect(cornerState.endSize).toBe(cornerEndSize)
+    expect(cornerState.stdDeviation).toBe(cornerStd)
+    // 降模糊优先：若实心核在 cap 内能放下（降模糊后），endSize 不得超 cap；只有纯圆都放不下才允许超 cap 且此时无模糊
+    if (cornerEndSize <= BLUR_MAX_MASK_SIZE) {
+      expect(cornerStd).toBeLessThan(2 * BLUR_MASK_DEVIATION_FACTOR)
+    } else {
+      expect(cornerStd).toBe(0)
+    }
+    expect(getBlurCircleSolidRadius(cornerEndSize, cornerStd)).toBeGreaterThanOrEqual(
+      getMaxRadiusToCorners({ x: 0, y: 0 }, big),
+    )
+    // 中间档 cap 冲突：3600×1200 角落 maxRadius ≈ 3795（纯圆能塞进 cap），必须靠降模糊（不降级为 0）保覆盖
+    const mid = { width: 3600, height: 1200 }
+    const midCenter = { x: 0, y: 0 }
+    const midGeometry = getBlurCircleMaskGeometry(midCenter, mid, 2)
+    const midEndSize = endSizeOf(midGeometry.endSize)
+    const midStd = stdDeviationOf(midGeometry.maskImage)
+    expect(midEndSize).toBeLessThanOrEqual(BLUR_MAX_MASK_SIZE)
+    expect(midStd).toBeGreaterThan(0)
+    expect(midStd).toBeLessThan(2 * BLUR_MASK_DEVIATION_FACTOR)
+    expect(getBlurCircleSolidRadius(midEndSize, midStd)).toBeGreaterThanOrEqual(getMaxRadiusToCorners(midCenter, mid))
+
+    // cap 冲突场景二：超大 blurAmount（名义圆内已无 3σ 实心核）→ 退化不模糊纯圆，末帧仍全实心
+    for (const blurAmount of [20, 100]) {
+      const geometry = getBlurCircleMaskGeometry({ x: 0, y: 0 }, { width: 800, height: 600 }, blurAmount)
+      const endSize = endSizeOf(geometry.endSize)
+      const std = stdDeviationOf(geometry.maskImage)
+      expect(std).toBe(0)
+      expect(getBlurCircleSolidRadius(endSize, std)).toBeGreaterThanOrEqual(
+        getMaxRadiusToCorners({ x: 0, y: 0 }, { width: 800, height: 600 }),
+      )
+    }
+  })
+
+  it('模糊强度未降级时：maskImage 与 getBlurCircleMaskImage(blurAmount) 完全一致（不暗改模糊观感）', () => {
+    const vp = { width: 800, height: 600 }
+    for (const blurAmount of [0.5, 1, 2, 3, 5]) {
+      expect(getBlurCircleMaskGeometry({ x: 0, y: 0 }, vp, blurAmount).maskImage).toBe(getBlurCircleMaskImage(blurAmount))
+    }
   })
 
   it('蒙版随 blurAmount 变化：dispatch 透传第四参', () => {
@@ -1103,6 +1215,36 @@ describe('CIRCLE_BLUR 反向（径向洞 + 宽羽化）', () => {
     expect(getBlurCircleReverseRevealSpec(center, viewport, 3).from).toBeGreaterThan(
       getBlurCircleReverseRevealSpec(center, viewport, 2).from,
     )
+  })
+
+  it('reverse 终态覆盖：四角/偏心/blur 极值下 from−羽化 ≥ 最远角、to+羽化 ≤ 0，且羽化与正向像素 σ 同源', () => {
+    const viewports = [
+      { width: 800, height: 600 },
+      { width: 1920, height: 1080 },
+      { width: 4000, height: 3000 },
+    ]
+    for (const vp of viewports) {
+      const centers = [
+        { x: 0, y: 0 },
+        { x: vp.width, y: vp.height },
+        { x: Math.round(vp.width * 0.8), y: Math.round(vp.height * 0.2) },
+      ]
+      for (const c of centers) {
+        for (const blurAmount of [0.5, 2, 5]) {
+          const spec = getBlurCircleReverseRevealSpec(c, vp, blurAmount)
+          const maxR = getMaxRadiusToCorners(c, vp)
+          // 串为 transparent calc(v − feather), #000 calc(v + feather)（feather = −to）：
+          // 首帧 v = from 时透明核内沿 = from − feather 必须 ≥ maxR（全透明段盖住最远角）；
+          // 末帧 v = to 时 #000 实心段外沿 = to + feather ≤ 0（过冲整段羽化，中心零残留；退化纯圆 feather = 0 时 to = 0）。
+          const feather = Math.abs(spec.to)
+          expect(spec.from - feather).toBeGreaterThanOrEqual(maxR - 0.01)
+          expect(spec.to + feather).toBeLessThanOrEqual(0)
+          const forward = getBlurCircleEndState(c, vp, blurAmount)
+          const forwardFeather = Math.round(((forward.stdDeviation * forward.endSize) / 100) * 100) / 100
+          expect(-spec.to).toBe(forwardFeather)
+        }
+      }
+    }
   })
 })
 

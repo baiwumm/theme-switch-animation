@@ -268,13 +268,17 @@ export function getCircleRevertHoleGeometry(center: Point, viewport: Size): Circ
  */
 export const BLUR_MASK_DEVIATION_FACTOR = 1.2
 
+/** 模糊圆 SVG 的视图边长（viewBox="-50 -50 100 100"）与名义圆半径，供终尺寸与像素模型共用 */
+export const BLUR_MASK_VIEWBOX_SIZE = 100
+export const BLUR_MASK_CIRCLE_RADIUS = 25
+
 // 视口变化不会改变 blur 蒙版本身，但调用方可能传入大量不同 blurAmount；限制 LRU
 // 上限，避免模块级 Map 在长时间运行或反复调参时无界增长。
 const BLUR_MASK_CACHE_LIMIT = 64
 const blurMaskCache = new Map<string, string>()
 
-export function getBlurCircleMaskImage(blurAmount: number): string {
-  const stdDeviation = roundTo(blurAmount * BLUR_MASK_DEVIATION_FACTOR, 2)
+/** 按已算好的像素 σ（视图单位）构建蒙版 data-URI；正向/反向与有效模糊降级共用同一缓存 */
+function getBlurCircleMaskImageForDeviation(stdDeviation: number): string {
   const cacheKey = String(stdDeviation)
   const cached = blurMaskCache.get(cacheKey)
   if (cached !== undefined) {
@@ -284,9 +288,9 @@ export function getBlurCircleMaskImage(blurAmount: number): string {
     return cached
   }
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 ${BLUR_MASK_VIEWBOX_SIZE} ${BLUR_MASK_VIEWBOX_SIZE}">` +
     `<defs><filter id="b"><feGaussianBlur stdDeviation="${stdDeviation}"/></filter></defs>` +
-    `<circle cx="0" cy="0" r="25" fill="#fff" filter="url(#b)"/></svg>`
+    `<circle cx="0" cy="0" r="${BLUR_MASK_CIRCLE_RADIUS}" fill="#fff" filter="url(#b)"/></svg>`
   const maskImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
   blurMaskCache.set(cacheKey, maskImage)
   if (blurMaskCache.size > BLUR_MASK_CACHE_LIMIT) {
@@ -296,25 +300,97 @@ export function getBlurCircleMaskImage(blurAmount: number): string {
   return maskImage
 }
 
-/**
- * 模糊圆的终尺寸：模糊会吃掉蒙版的实心核心，需要比 CIRCLE 更大的尺寸才能保证完全覆盖。
- * 公式与参考实现一致（4 × (视口长边 + 200) 与 2.5 × maxRadius 取大），再按约定加上限
- * BLUR_MAX_MASK_SIZE 防超大屏 GPU 纹理过大（超出上限时视口角落的模糊边缘会略重，可接受）。
- */
-export const BLUR_MAX_MASK_SIZE = 8000
+export function getBlurCircleMaskImage(blurAmount: number): string {
+  const stdDeviation = roundTo(blurAmount * BLUR_MASK_DEVIATION_FACTOR, 2)
+  return getBlurCircleMaskImageForDeviation(stdDeviation)
+}
 
-/** CIRCLE_BLUR 蒙版终尺寸：正向（mask-size 驱动）与反向（羽化宽度换算）共用同一公式，防止两处漂移 */
-function blurMaskEndSizePx(center: Point, viewport: Size): number {
-  const longestSide = Math.max(viewport.width, viewport.height)
-  return Math.min(
-    BLUR_MAX_MASK_SIZE,
-    Math.max((longestSide + 200) * 4, getMaxRadiusToCorners(center, viewport) * 2.5),
-  )
+/**
+ * 模糊圆终尺寸的覆盖模型（审计 P0-01，替代旧 `min(8000, max(4×(长边+200), 2.5×maxRadius))`）。
+ *
+ * 为什么旧公式欠覆盖：viewBox 100、r=25 → 名义圆半径只有 `endSize / 4`，而高斯模糊的 50%
+ * 等值面就在名义圆边。旧公式按"长边 + 200"推名义半径，角触发点下名义半径刚够到最远角，
+ * 圆边本身 alpha ≈ 0.5，四角必然漏旧层（实测 800×600 角落 minAlpha≈0.48、1920×1080 ≈0.13）。
+ *
+ * 实心核半径（像素）：`R_core = endSize × (25 - 3σ) / 100`，其中 `σ = stdDeviation`（视图单位）。
+ * 3σ 是保守下限：alpha 达到 255 需要的距离实测在 2.6σ～2.9σ（blur 0.5→2.75σ、blur 2→2.6σ、
+ * blur 5→2.86σ），取 3 再外加 2px 硬余量，避免"算出来刚好到、栅格化后差 1/255"。
+ *
+ * 8000 cap 与覆盖冲突的处理（不静默截断）：
+ * - 常规场景仍保留旧观感下限 `4 × (长边+200)`（上限 8000），终尺寸取它与覆盖尺寸的较大者；
+ * - 覆盖所需尺寸超过 `BLUR_MAX_MASK_SIZE`（16384）时，先降有效 blur 强度、把模糊边宽压到
+ *   cap 内仍能留下实心核的程度；若连 blur=0（纯圆）都放不下（仅视口对角半径 > 4096px 的
+ *   极端角落触发），才突破尺寸上限——覆盖是硬约束，尺寸上限只是性能目标。
+ */
+export const BLUR_MAX_MASK_SIZE = 16384
+
+/** 实心核余量：最远角之外再多留的像素，防止整数舍入把角点推回模糊边 */
+const BLUR_COVER_MARGIN_PX = 2
+
+/** 终尺寸模型里的 σ 倍数：保证 8bit alpha 量化后为 255（实测最大需求 ≈2.86σ） */
+export const BLUR_OPAQUE_SIGMA_FACTOR = 3
+
+/** 名义圆半径占蒙版边长的比例（viewBox 100、r=25） */
+export const BLUR_CIRCLE_RADIUS_RATIO = BLUR_MASK_CIRCLE_RADIUS / BLUR_MASK_VIEWBOX_SIZE
+
+/** 给定终尺寸与 stdDeviation，蒙版的不透明实心核半径（px） */
+export function getBlurCircleSolidRadius(endSize: number, stdDeviation: number): number {
+  return (endSize * (BLUR_MASK_CIRCLE_RADIUS - BLUR_OPAQUE_SIGMA_FACTOR * stdDeviation)) / BLUR_MASK_VIEWBOX_SIZE
+}
+
+export interface BlurCircleEndState {
+  endSize: number
+  stdDeviation: number
+  maskImage: string
+}
+
+/**
+ * 正向与反向共用：算出末帧的终尺寸与有效模糊强度。
+ * 反向羽化直接取这里的像素 σ（`stdDeviation × endSize / 100`），保证两处不漂移。
+ */
+export function getBlurCircleEndState(center: Point, viewport: Size, blurAmount: number): BlurCircleEndState {
+  const stdRequested = roundTo(blurAmount * BLUR_MASK_DEVIATION_FACTOR, 2)
+  const maxRadius = getMaxRadiusToCorners(center, viewport)
+  const requiredRadius = maxRadius + BLUR_COVER_MARGIN_PX
+  const solidFraction = BLUR_CIRCLE_RADIUS_RATIO - (BLUR_OPAQUE_SIGMA_FACTOR * stdRequested) / BLUR_MASK_VIEWBOX_SIZE
+
+  let endSize: number
+  let stdDeviation: number
+
+  if (solidFraction > 0) {
+    const sizeForFullBlur = requiredRadius / solidFraction
+    const legacyFloor = Math.min((Math.max(viewport.width, viewport.height) + 200) * 4, 8000)
+    const desired = Math.max(sizeForFullBlur, legacyFloor)
+    if (desired <= BLUR_MAX_MASK_SIZE) {
+      // 向上取整到整数，且取偶数以保持 mask-position = center − size/2 不出现半像素偏移
+      endSize = Math.ceil(desired / 2) * 2
+      stdDeviation = stdRequested
+    } else {
+      // cap 冲突：优先降模糊强度保尺寸上限（末帧全实心优先于模糊观感）
+      endSize = BLUR_MAX_MASK_SIZE
+      const maxStdForCap =
+        (BLUR_MASK_CIRCLE_RADIUS - (requiredRadius * BLUR_MASK_VIEWBOX_SIZE) / endSize) / BLUR_OPAQUE_SIGMA_FACTOR
+      if (maxStdForCap > 0) {
+        stdDeviation = Math.max(0, Math.floor(Math.min(stdRequested, maxStdForCap) * 100) / 100)
+      } else {
+        // 连不模糊纯圆的名义半径都够不到最远角（maxRadius 超过 cap × 25%）：突破尺寸上限，
+        // 绝不在 cap 处截断成欠覆盖。仅出现在对角半径 > 4096px 的极端角落触发。
+        stdDeviation = 0
+        endSize = Math.ceil(requiredRadius / BLUR_CIRCLE_RADIUS_RATIO / 2) * 2
+      }
+    }
+  } else {
+    // 模糊太强（名义圆内已不存在 3σ 实心核）：退化为不模糊的纯圆，仍保证末帧覆盖
+    stdDeviation = 0
+    endSize = Math.ceil(requiredRadius / BLUR_CIRCLE_RADIUS_RATIO / 2) * 2
+  }
+
+  return { endSize, stdDeviation, maskImage: getBlurCircleMaskImageForDeviation(stdDeviation) }
 }
 
 export function getBlurCircleMaskGeometry(center: Point, viewport: Size, blurAmount: number): MaskGeometry {
-  const endSize = blurMaskEndSizePx(center, viewport)
-  return pinCenterGeometry(getBlurCircleMaskImage(blurAmount), center, { width: endSize, height: endSize })
+  const { endSize, maskImage } = getBlurCircleEndState(center, viewport, blurAmount)
+  return pinCenterGeometry(maskImage, center, { width: endSize, height: endSize })
 }
 
 /**
@@ -322,8 +398,9 @@ export function getBlurCircleMaskGeometry(center: Point, viewport: Size, blurAmo
  * （新层挂洞、盒子静止），差别在羽化——洞边不是 ±0.5px 的防锯齿斜坡，
  * 而是模拟正向 feGaussianBlur 观感的宽羽化。
  *
- * 羽化半宽取正向模糊边的像素 σ（`σ = blurAmount × 系数 × 终尺寸/100`，viewBox 100 单位、
- * stdDeviation 单位随蒙版缩放），让收拢时的软边宽度与正向扩散时的模糊边一致。
+ * 羽化半宽取正向模糊边的像素 σ（`σ = 有效 stdDeviation × 终尺寸 / 100`，viewBox 100 单位、
+ * stdDeviation 随蒙版缩放），与正向几何共用 `getBlurCircleEndState`（含 cap 降级后的有效模糊值），
+ * 让收拢时的软边宽度与正向扩散时的模糊边一致。
  *
  * 端值是 RIPPLE 反向已踩过的雷，不照抄任何正向余量：
  * - `from = maxRadius + 羽化`：首帧全透明段（v − 羽化以内）恰好盖住视口最远角。
@@ -333,7 +410,8 @@ export function getBlurCircleMaskGeometry(center: Point, viewport: Size, blurAmo
  */
 export function getBlurCircleReverseRevealSpec(center: Point, viewport: Size, blurAmount: number): RevealMaskSpec {
   const maxRadius = getMaxRadiusToCorners(center, viewport)
-  const feather = roundTo((blurAmount * BLUR_MASK_DEVIATION_FACTOR * blurMaskEndSizePx(center, viewport)) / 100, 2)
+  const { endSize, stdDeviation } = getBlurCircleEndState(center, viewport, blurAmount)
+  const feather = roundTo((stdDeviation * endSize) / BLUR_MASK_VIEWBOX_SIZE, 2)
   const v = `var(${REVEAL_VAR})`
   return {
     from: roundTo(maxRadius + feather, 2),
