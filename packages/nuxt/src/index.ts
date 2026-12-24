@@ -1,5 +1,17 @@
 import type { NuxtModule } from '@nuxt/schema'
-import { addImportsDir, addTypeTemplate, createResolver, defineNuxtModule } from '@nuxt/kit'
+import * as kit from '@nuxt/kit'
+
+const { addImportsDir, createResolver, defineNuxtModule } = kit
+
+/**
+ * `addTypeTemplate` 是 `@nuxt/kit` **3.5.4** 才补上的命名导出（peer 声明却是 `>=3`）。
+ * 静态 `import { addTypeTemplate }` 在 3.0.0–3.5.3 上会让 ESM 链接阶段直接抛
+ * "does not provide an export named 'addTypeTemplate'"，整个模块入口不可用——
+ * 2026-12-24 的最低版本矩阵（scripts/verify-minimum-versions.mjs，kit@3.0.0）实测到的真实缺陷。
+ * 因此改成命名空间访问 + 运行时守卫：早期 3.x 仍能加载模块（只是少了全局类型补充），
+ * 开发态再提示升级，而不是让消费者在 import 阶段就崩。
+ */
+const addTypeTemplate: typeof kit.addTypeTemplate | undefined = kit.addTypeTemplate
 
 /**
  * theme-switch-animation 的 Nuxt 模块（§6.3）。
@@ -29,7 +41,16 @@ const module: NuxtModule = defineNuxtModule({
     // 发布产物 dist/nuxt.mjs 与 dist/nuxt-runtime/ 同级；addImportsDir 指向目录而非单文件（§4）
     addImportsDir(resolve('./nuxt-runtime/composables'))
 
-    // 同名类型的全局补充（见上文约束 2）；类型从包公开子路径取，保持与 dist 类型单一来源
+    // 同名类型的全局补充（见上文约束 2）；类型从包公开子路径取，保持与 dist 类型单一来源。
+    // @nuxt/kit < 3.5.4 没有 addTypeTemplate：跳过类型补充但不阻断模块加载（见文件头的守卫说明）。
+    if (typeof addTypeTemplate !== 'function') {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(
+          '[theme-switch-animation] 当前 @nuxt/kit 缺少 addTypeTemplate（< 3.5.4），已跳过全局类型补充；升级 @nuxt/kit 后 ThemeAnimationType 等全局类型才会生成。',
+        )
+      }
+      return
+    }
     addTypeTemplate({
       filename: 'types/theme-switch-animation.d.ts',
       getContents: () =>

@@ -54,6 +54,19 @@ jobs:
       - name: Verify package
         run: pnpm verify:package
 
+      # 最低支持版本矩阵（审计 P2-02）：npm pack 真实 tarball，分别用 React 18 / Vue 3 /
+      # Svelte 4 / @nuxt/kit 3 的最小工程实装并运行（判定见 scripts/verify-minimum-versions.mjs）。
+      # 复用既有 Node 22 / 24 双矩阵，两个运行时都验证，不另起一份单节点 job。
+      - name: Verify minimum peer versions
+        run: node scripts/verify-minimum-versions.mjs
+
+      - name: Upload minimum versions evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: compat-minimum-node-${{ matrix.node }}
+          path: scripts/.verify-evidence/compat-minimum.json
+
       - name: Lint docs
         run: pnpm -C apps/docs lint
 
