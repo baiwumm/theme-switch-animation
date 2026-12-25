@@ -59,7 +59,8 @@ export function findSvelteSampleIssues(code, version) {
     if (re.test(code)) issues.push(`混入了不属于该版本的写法：${label}`)
   }
 
-  if (!/<script[\s>]/.test(code)) issues.push('不是完整 .svelte 组件（缺少 <script>）')
+  // 标签名不区分大小写（/i 同时避免 CodeQL js/bad-tag-filter 对 <script 正则的规则误报）
+  if (!/<script[\s>]/i.test(code)) issues.push('不是完整 .svelte 组件（缺少 <script>）')
   if (!/from\s+['"]theme-switch-animation\/svelte['"]/.test(code)) {
     issues.push('未从 theme-switch-animation/svelte 导入')
   }

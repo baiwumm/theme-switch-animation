@@ -39,6 +39,8 @@ describe('文档 Svelte 代码块与真实 fixture 同步（P1-03 漂移防线�
   it('两个 fixture 本身均通过代际纯度与编译器检查', () => {
     expect(findSvelteSampleIssues(svelte4Fixture, 4)).toEqual([])
     expect(findSvelteSampleIssues(svelte5Fixture, 5)).toEqual([])
+    // 标签名大小写不敏感：<SCRIPT> 也应识别为完整组件脚本块（对应 CodeQL js/bad-tag-filter）
+    expect(findSvelteSampleIssues(svelte4Fixture.replace('<script lang="ts">', '<SCRIPT lang="ts">'), 4)).toEqual([])
     expect(() => svelteCompiler.compile(svelte4Fixture, { filename: 'Q4.svelte', generate: 'dom' })).not.toThrow()
     expect(() => svelteCompiler.compile(svelte5Fixture, { filename: 'Q5.svelte', generate: 'client' })).not.toThrow()
   })
