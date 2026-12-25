@@ -2,6 +2,7 @@
   "name": "@theme-switch-animation/playground-nuxt",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "pnpm -w run build && nuxt dev",
     "build": "pnpm -w run build && nuxt build",
