@@ -1,5 +1,30 @@
 # theme-switch-animation
 
+## 0.9.0
+
+### Minor Changes
+
+- e2828ad: Fix `CIRCLE_BLUR` end-frame coverage (audit P0-01): the final `mask-size` is now derived from the farthest-corner distance plus a 3σ blur solid-core margin, and conflicts with the size budget (`BLUR_MAX_MASK_SIZE`, raised from 8000 to 16384) degrade effective blur (or fall back to an unblurred circle for extreme blur / extreme corner distances) instead of silently truncating coverage. Adds `getBlurCircleEndState` and `getBlurCircleSolidRadius`.
+
+### Patch Changes
+
+- e2828ad: Fix controlled-mode sync for attribute-based themes switching dark → light (audit P0-02). `waitForThemeSync` now requires all present known theme attributes (`data-theme`, `data-color-mode`, `data-mode`) to match the target value and rejects a conflicting `dark` class instead of treating a missing `dark` class as synced. If the attribute is never updated, it resolves `false` after 300ms and the adapters skip the transition (`SKIP_TRANSITION`).
+- 3bbf795: 补全 `ThemeAnimationDirection` 公开 JSDoc 与 `direction` / `easing` 选项注释（补上 CURTAIN 消费方与非法 / 非浏览器环境下静默回落默认的说明，仅类型声明注释修正，无运行时行为变化）。
+- e2828ad: Fix uncontrolled cross-tab sync (audit P0-03). `observeThemeClass` now applies a valid `event.newValue` (`'dark'` / `'light'`) from matching `storage` events (validated by `key` and `storageArea`) to the local `<html>` class instead of only re-reading the unchanged class. It never writes back to `localStorage` (no cross-tab ping-pong loop), and `removeItem`, `clear()` or invalid/unknown values leave the current DOM theme unchanged.
+- 356f9a5: CSP：转场注入的 `<style>` 会自动沿用页面已有的 nonce（`script[nonce]` / `style[nonce]`，含空串回落），基于 nonce 的严格 `Content-Security-Policy` 无需额外配置；没有凭据时行为不变，仍需 `style-src 'unsafe-inline'`。中英 README 补 CSP 说明（`style-src` / `img-src data:` 与两类拦截各自的表现）。
+- c998534: 修正 Nuxt 模块在声明的 `@nuxt/kit >=3` 早期版本上无法加载：`addTypeTemplate` 到 kit 3.5.4 才导出，静态命名导入会让 3.0.0–3.5.3 在 ESM 链接阶段直接抛错。改为命名空间访问 + 运行时守卫：早期 3.x 仍可加载并保留 `defineNuxtModule` / `meta`，只是跳过全局类型补充，开发态提示升级。
+- 3bbf795: Nuxt 模块在 `@nuxt/kit` 3.0.0–3.5.3 下通过 `addTemplate` + `prepare:types` 兼容注册补齐 `ThemeAnimationType` / `ThemeAnimationDirection` / `ThemeAnimationCellShape` 全局类型（此前因缺少 `addTypeTemplate` 被整体跳过），使 `>=3` 的 peer 区间与「全局类型免 import」契约在全区间一致。
+- 62e2d93: Re-export `MaskGeometry` and `QrGridMaskSpec` from the package entry (audit P1-01). Both types already appeared in public option signatures (`ResolvedAnimationOptions`), so generated declarations could reference them by name; the missing entry re-export risks downstream `TS2742` under `rollup-plugin-dts`. Type-only change, runtime bytes unchanged.
+- 402e31e: README 补充 Nuxt 自动导入清单中的 `ThemeAnimationDirection`，并同步文档示例的 `useTheme` / `finished` 说明与 Vue / Nuxt 的 `setTrigger` 示例（审计 P1-03 文档收尾；无运行时行为变化）。
+- 44d4320: 修正四处运行时边界，并公开三个此前藏在私有包里的类型：
+  
+  - `domUpdate` 抛出的异常不再被浏览器掩盖的 `AbortError` 静默——`finished` reject 的是你的错误；`startViewTransition` 同步抛错时函数不再同步 throw，而是返回 rejected `finished`，两边同时失败时用 `AggregateError` 一并带上两个原因。
+  - `darkClassName` 必须是单个 class token（含空白 / 空串回落 `dark`），并在 React / Vue / Svelte 适配层挂载时锁定：观察器与 toggle 共用同一 token，运行中改它需要重挂载。
+  - `duration` 超过 `MAX_ANIMATION_DURATION`（60000ms）截断到上限，CSS 变量与清理定时器同源——避免 `setTimeout` 的 32 位溢出让样式在动画中途被清理。
+  - 新增类型导出 `RunThemeTransitionParams` / `RunThemeTransitionResult` / `WaitForThemeSyncOptions`（另有运行时常量 `MAX_ANIMATION_DURATION` 与 `sanitizeDuration`）。
+- 898aeea: Svelte 5.63 迁移：`trigger` 补齐 `Action<T, void>` 类型以兼容 Svelte 5 的 `fromAction(trigger)`，同时保留 Svelte 4 `use:trigger` 的运行时兼容；README 与示例改用 `{@attach}` / `class` 对象写法。开发依赖 Svelte 升级至 5.63.0，无运行时行为变化。
+- e2828ad: Fix Svelte controlled `isDark` derivation and dynamic subscriptions (audit P0-04). In controlled mode `$isDark` is derived from the external `isDark` option or `Readable<boolean>` store instead of being optimistically overwritten on click — a no-op or throwing `onChange` leaves `$isDark`, `<html>` and `localStorage` consistent with the external truth (errors still reject `finished` without unhandled rejections). Rebinding between booleans and stores, replacing one store with another, and switching controlled ↔ uncontrolled now re-establish subscriptions and release old ones on change and on unmount. Browser-only subscriptions and lifecycle hooks stay SSR-safe.
+
 ## 0.8.0
 
 ### Minor Changes
