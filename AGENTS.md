@@ -34,13 +34,14 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 |---|---|
 | 门禁四件套 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`（lint 覆盖 `packages/`、`scripts/`、`playgrounds/`；tsc 覆盖 `packages/*/src` 与 `tsconfig.node.json` 工程配置） |
 | 文档站 / 试验场 typecheck | `pnpm -C apps/docs typecheck`、各 `playgrounds/*` 的 `pnpm -C <dir> typecheck`（CI 已逐步兜底，见 ci.yml「Typecheck docs & playgrounds」） |
-| 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 18 个）；`pnpm eslint <file>` |
+| 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 22 个文件，含 `scripts/lib/*.test.mjs` 与包级 `index.test.ts`）；`pnpm eslint <file>` |
 | 产物校验 | `pnpm verify:package`（build 之后跑；**必须用 `pnpm build`**——postbuild 要拷 nuxt runtime，`npx tsup` 会绕过它） |
 | 实机验收 | `pnpm test:acceptance`（8 个 CDP 脚本，需本机 Chrome；Svelte playground 预览端口 5225）+ CI `browser-evidence`（Playwright Chromium 跑末帧覆盖、跨标签同步与受控属性暗→亮） |
 | CIRCLE_BLUR 末帧像素取证 | `PW_DIR=<pw> pnpm verify:blur-coverage -- --engine=chromium`（末帧 seek 截图取四角/整屏 min alpha，证据落 gitignored 的 `scripts/.blur-coverage-out/`；与 verify-engine / verify-firefox-video 串行不并行） |
 | 跨标签页同步验收 | `PW_DIR=<pw> pnpm verify:cross-tab -- --engine=chromium`（同一浏览器上下文两个独立 Page，证据落 `scripts/.verify-evidence/`；判定层单测随 `pnpm test` 跑） |
 | 受控模式纯 data-theme 暗→亮验收 | `PW_DIR=<pw> node scripts/verify-controlled-attribute.mjs --engine=chromium`（外部系统只写 `data-theme`、不挂 dark class；分别验证 120ms 异步写 / onChange 内同步写 / 永不写超时跳过，证据落 `scripts/.verify-evidence/`；判定层单测随 `pnpm test` 跑；CI browser-evidence job 已跑） |
-| 最低支持版本矩阵（P2-02） | `node scripts/verify-minimum-versions.mjs`（先 `pnpm build`；用 `npm pack` 的真实 tarball 分别实装 React 18.0.0 / Vue 3.0.0 / Svelte 4.0.0 / `@nuxt/kit` 3.0.0 最小工程并运行；证据落 gitignored `scripts/.verify-evidence/compat-minimum.json`；`--only=react18,vue3,svelte4,nuxt3` 单选、`--keep-tmp` 留现场；CI `ci` 的 Node 22 / 24 双矩阵自动跑并上传 `compat-minimum-node-<node>`。Nuxt 项只验模块加载 / `defineNuxtModule` 入口 / `getMeta`，不宣称完整 kit 构建） |
+| 最低支持版本矩阵（P2-02） | `node scripts/verify-minimum-versions.mjs`（先 `pnpm build`；用 `npm pack` 的真实 tarball 分别实装 React 18.0.0 / Vue 3.0.0 / Svelte 4.0.0 / `@nuxt/kit` 3.0.0 最小工程并运行；证据落 gitignored `scripts/.verify-evidence/compat-minimum.json`；`--only=react18,vue3,svelte4,nuxt3` 单选、`--keep-tmp` 留现场；CI `ci` 的 Node 22 / 24 双矩阵自动跑并上传 `compat-minimum-node-<node>`。Svelte 4 项额外用真实 `svelte-check` 与 `svelte/compiler` 对 Svelte 4 文档 fixture 做正反断言；Nuxt 3 项调真实模块 `setup` 并断言模板 / `prepare:types` / Vite `globalTypeFiles` 注册后用项目内 `tsc` 跑正反断言，不跑完整 `nuxt prepare`） |
+| 文档站字体子集重裁 / 覆盖校验 | `pnpm font:subset`（先构建文档站产出最新 `apps/docs/out`，从 git 基线 blob 重裁汉字并同步 `unicode-range` 与统计注释）/ `pnpm verify:font-subset`（校验 `out` 用到的汉字在 woff2 `cmap` 与 `unicode-range` 内、两者集合双向相等且注释统计一致；`apps/docs` 的 `build` 末尾自动执行，CI 与 EdgeOne 部署同源拦截） |
 | 发版 | `pnpm changeset` → `pnpm changeset version` → commit → 经 PR 合进 main → 推 `v*` tag |
 
 ### 文档站部署（腾讯云 EdgeOne）
@@ -85,17 +86,22 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 - **发版 commit 放进聚合分支、与内容批同一次合并**：`package.json` 在 `deploy-docs.yml` 的路径
   过滤里，单独为发版开 PR 再合一次 = 多镜像一次 `docs-release`、多一次文档站构建。
 - workflow 会校验：tag 在 origin/main 上、`package.json` version 与 tag 一致、`.changeset/` 无未消费条目。
-- **PR 门禁**（2026-12-24 起）：`ci.yml` 的 `changeset coverage` job 要求用户可见改动带待消费
-  changeset；只改文档 / CI / 试验场 / 脚本 / 工程配置自动豁免，发版 PR 与仅依赖升级的 PR 打
-  `changeset:skip` 标签（理由写进 PR 描述）。`changeset status` 零条目时也 exit 0，门禁主体是
-  `scripts/check-changeset-coverage.mjs` 的「可见改动 vs 条目数」判定。
+- **PR 门禁**（2026-12-24 起，2026-12-25 改为增量判定）：`ci.yml` 的 `changeset coverage` job 要求
+  用户可见改动带**本 PR 相对 merge-base 新增（`git diff --diff-filter=A`）的 `.changeset/*.md` 条目**——
+  从 main 继承的存量 changeset 不抵扣（官方 `changeset status --since` 会把 `packages/*` 归给私有包而跳过，
+  故自研判定层 `scripts/lib/changeset-coverage.mjs` 不可替代）。豁免顺序：`changeset:skip` 标签 →
+  `changeset-release/` 分支 → 版本消费（有顶层 changeset 被删除 `D` 且根版本号严格提升）→ 纯豁免路径
+  （`docs/`、`apps/docs/`、`scripts/`、工程配置等，**`tsup.config.ts` 属用户可见构建配置不豁免**）。
+  判为 `covered` 后另跑 `changeset status --since=<base>` 校验条目 frontmatter 可解析。
+  PR `pull_request.types` 订阅了 `labeled` / `unlabeled` 使打/撤标签自动重跑，但**未订阅 `edited`**——
+  仅修改 PR 描述补豁免理由不会自动重跑，需在 Actions 手动 rerun 或推送新 commit。
 - 发版后 npm 侧有约 2.5 分钟 packument 延迟，干净安装验版本要加 `--prefer-online`。
 
 ## docs/ 约定（2026-09-24 定）
 
 - **docs/ 根目录只放活文档**：文件名固定、不带日期或版本号，长期更新。现有五个：
   `requirements.md`（需求 spec + §10 修订记录 = 全仓唯一的决策日志）、`next-steps.md`
-  （**只装还开着的待办**，做完一项删一项）、`animation-roadmap.md`（类型冻结后的存档与重启门槛）、
+  （**只装还开着的待办**，做完一项删一项；另设 §3 收未立项、受类型冻结约束的 Design candidate）、`animation-roadmap.md`（类型冻结后的存档与重启门槛）、
   `reverse-option-design.md`（reverse 语义规范与实现偏差记录）、`logo-mask-design.md`
   （LOGO_MASK 消毒规则与几何设计草案，推荐口径已确认、未立项）。
 - **一次性报告**（阶段汇报、发布冒烟报告等）不进工作树：证据在 git 历史

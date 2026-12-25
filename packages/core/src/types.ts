@@ -48,7 +48,7 @@ export type ShapeAnimationType =
   | typeof ThemeAnimationType.STAR
 
 /**
- * 扫描方向，供 `direction` 选项使用（当前由 BLINDS / SCAN / QR_GRID 消费，后续类型可扩展）。
+ * 扫描方向，供 `direction` 选项使用（当前由 BLINDS / SCAN / QR_GRID / CURTAIN 消费，后续类型可扩展）。
  * 四向擦除类型已并入此选项（v0.2 起不再有 LTR/RTL/TTB/BTT 类型）。
  */
 export const ThemeAnimationDirection = {
@@ -67,7 +67,7 @@ export interface ThemeAnimationOptions {
   darkClassName?: string
   /** 动画时长（ms），合法范围 `[0, 60000]`（超出截断到上限，非法值回落默认 750） */
   duration?: number
-  /** 任意合法 CSS timing-function，默认 `'ease-in-out'` */
+  /** CSS timing-function，默认 `'ease-in-out'`。非法值（或 SSR / Node 无 `CSS.supports` 环境）静默回落默认 */
   easing?: string
   /** 模糊蒙版的模糊强度（`feGaussianBlur` 的视觉强度系数），默认 `2`。仅 `CIRCLE_BLUR` 生效 */
   blurAmount?: number
@@ -251,7 +251,7 @@ function isValidBlurAmount(value: number | undefined): value is number {
   return value !== undefined && Number.isFinite(value) && value > 0
 }
 
-/** direction 仅 BLINDS / SCAN / QR_GRID 消费；字面量逐一比对（不查表），非法值静默回落默认 */
+/** direction 由 BLINDS / SCAN / QR_GRID / CURTAIN 消费；字面量逐一比对（不查表），非法值静默回落默认 */
 function isValidDirection(value: ThemeAnimationDirection | undefined): value is ThemeAnimationDirection {
   return value === ThemeAnimationDirection.LTR || value === ThemeAnimationDirection.RTL
     || value === ThemeAnimationDirection.TTB || value === ThemeAnimationDirection.BTT
@@ -278,8 +278,8 @@ function isValidWaveWidth(value: number | undefined): value is number {
 }
 
 /**
- * bladeCount 仅 FAN 消费；必须是非负整数——叶片周期 = 360 / bladeCount，
- * 非整数片会让末帧的 repeating 周期与 360° 不整除，接缝处留一条永不闭合的缝。
+ * bladeCount 仅 FAN 消费；必须是 `[MIN_BLADE_COUNT, MAX_BLADE_COUNT]`（4–16）区间内的整数——
+ * 叶片周期 = 360 / bladeCount，非整数片会让末帧的 repeating 周期与 360° 不整除，接缝处留一条永不闭合的缝。
  */
 function isValidBladeCount(value: number | undefined): value is number {
   return value !== undefined && Number.isInteger(value) && value >= MIN_BLADE_COUNT && value <= MAX_BLADE_COUNT

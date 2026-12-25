@@ -30,10 +30,10 @@
   },
   "scripts": {
     "dev": "pnpm -w run build && next dev",
-    "build": "pnpm -w run build && next build",
+    "build": "pnpm -w run build && next build && node ../../scripts/verify-font-subset.mjs",
     "preview": "serve out",
     "lint": "biome check .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node ../../scripts/generate-doc-examples.mjs --check && tsc --noEmit"
   },
   "dependencies": {
     "@number-flow/react": "0.6.2",

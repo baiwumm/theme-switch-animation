@@ -13,17 +13,18 @@
  * 这样验证的是「消费者会拿到的东西」：tarball 的 exports 映射、dist 的裸说明符、peer 版本实际可用性。
  *
  * Nuxt 例外：nuxt@3.0.0 的完整 `nuxt prepare` 需要构建器与 Node 版本兜底（engines 只写到 19），
- * 在 Node 22/24 上装不全也跑不起来；这里改成装 `@nuxt/kit@3.0.0` 并**真 import** 模块入口，
- * 断言 `defineNuxtModule` 归一化后的 configKey 与可调用性——最低版本的模块壳能否被加载，
- * 这是 Nuxt 目标在本门禁里可验证的部分，完整的 prepare/build 仍归 docs playground 与 CDP 验收。
+ * 在 Node 22/24 上装不全也跑不起来；这里装 `@nuxt/kit@3.0.0` 真实驱动 `defineNuxtModule` 产物的 `setup`
+ * 与 `prepare:types` / `imports:dirs` hook，校验 `addTypeTemplate` 缺失时的兼容回退路径确实生成 3 个全局类型模板，
+ * 并把生成的 `.d.ts` 落盘后用 `tsc` 做正向（合法用法编译通过）与负向（非法字面量 TS2322）断言。
+ * 完整 Nuxt 应用 prepare/build 仍归 Nuxt playground 与 CDP 验收。
  *
  * 运行：node scripts/verify-minimum-versions.mjs [--only=react18,vue3] [--keep-tmp]
  * 证据输出：scripts/.verify-evidence/compat-minimum.json（gitignored）
  */
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -60,15 +61,19 @@ const TARGETS = [
     id: 'svelte4',
     peer: 'svelte >=4',
     deps: ['svelte@4.0.0'],
+    // svelte-check + typescript 用于对文档站/README/requirements 共用的 Svelte 4 示例块做真实类型检查
+    testDeps: ['svelte-check@4.8.1', 'typescript@5.9.3'],
     subpath: 'theme-switch-animation/svelte',
-    note: 'Svelte 4.0.0（svelte/action、afterUpdate、onMount 的最小形态）',
+    note: 'Svelte 4.0.0（运行时挂载点击 + 文档 Svelte 4 示例 compiler 编译与 svelte-check 类型检查）',
   },
   {
     id: 'nuxt3',
     peer: '@nuxt/kit >=3',
     deps: ['@nuxt/kit@3.0.0', '@nuxt/schema@3.0.0'],
+    // 测试工装依赖：kit 3.0 不声明 vue peer，这里显式装 vue 与 typescript 以便对生成的全局类型跑真实 tsc 编译
+    testDeps: ['vue@3.5.13', 'typescript@5.9.3'],
     subpath: 'theme-switch-animation/nuxt',
-    note: '@nuxt/kit 3.0.0 模块壳能加载（addTypeTemplate 缺失时降级守卫；完整 prepare 不在本门禁内）',
+    note: '@nuxt/kit 3.0.0 模块 setup 实跑（无 addTypeTemplate 走 addTemplate 兼容路径）生成 3 个全局类型并通过 tsc 双向断言',
   },
 ]
 
@@ -115,7 +120,7 @@ function prepareProject(workDir, target, tarball) {
   cpSync(tarball, join(projectDir, 'theme-switch-animation.tgz'))
   writeFileSync(join(projectDir, 'package.json'), JSON.stringify({ name: `compat-${target.id}`, private: true }, null, 2))
   npm(
-    ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--legacy-peer-deps', './theme-switch-animation.tgz', ...target.deps],
+    ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--legacy-peer-deps', './theme-switch-animation.tgz', ...target.deps, ...(target.testDeps ?? [])],
     projectDir,
   )
   const installed = JSON.parse(
@@ -259,18 +264,76 @@ export async function run() {
 `
 
 const NUXT_RUNNER = `
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import * as kit from '@nuxt/kit'
 import module from 'theme-switch-animation/nuxt'
 
 const checks = []
 const add = (name, ok, detail) => checks.push({ name, ok, detail })
-// 这里只断言「模块入口在最低版本 kit 上能被加载」——3.0.0–3.5.3 缺 addTypeTemplate 命名导出，
-// 静态 import 会在 ESM 链接阶段直接抛错，这正是本矩阵抓到的真实缺陷（模块壳已改为守卫式访问）。
-add('模块默认导出可调用', typeof module === 'function', typeof module)
-add('defineNuxtModule 归一化入口存在', typeof module.getMeta === 'function', typeof module.getMeta)
-const meta = await module.getMeta()
+// 模块默认导出在 CJS/ESM 包装下为函数本体或 { default }，先做兼容归一
+const modFn = typeof module === 'function' ? module : (module.default ?? module)
+add('模块默认导出可调用', typeof modFn === 'function', typeof modFn)
+add('defineNuxtModule 归一化入口存在', typeof modFn.getMeta === 'function', typeof modFn.getMeta)
+const meta = await modFn.getMeta()
 add('meta.name 保留', meta && meta.name === 'theme-switch-animation', JSON.stringify(meta))
 add('meta.configKey 保留', meta && meta.configKey === 'themeSwitchAnimation', JSON.stringify(meta))
-console.log(JSON.stringify({ checks }))
+
+// kit 3.0.0 没有 addTypeTemplate 命名导出；这里在真实 kit 3.0.0 上下文里跑模块 setup，
+// 断言兼容路径（addTemplate + prepare:types + vite.vue.script.globalTypeFiles）把 3 个全局类型完整产出。
+const handlers = new Map()
+const buildDir = resolve('.nuxt-compat-mock')
+const mockNuxt = {
+  _version: '3.0.0',
+  options: {
+    buildDir,
+    build: { templates: [] },
+    vite: {},
+    themeSwitchAnimation: {},
+  },
+  hook(name, fn) {
+    if (!handlers.has(name)) handlers.set(name, [])
+    handlers.get(name).push(fn)
+  },
+  async callHook(name, ...args) {
+    for (const fn of handlers.get(name) ?? []) await fn(...args)
+  },
+}
+
+kit.nuxtCtx.set(mockNuxt)
+try {
+  await modFn({}, mockNuxt)
+  // addImportsDir 在 kit 3.0 内部有一个未 await 的 assertNuxtCompatibility 异步调用，留一拍让它完成
+  await new Promise((r) => setTimeout(r, 50))
+} finally {
+  kit.nuxtCtx.unset()
+}
+
+const templates = mockNuxt.options.build.templates
+const template = templates.find((t) => t.filename === 'types/theme-switch-animation.d.ts')
+add('addTemplate 生成全局类型模板', Boolean(template), templates.map((t) => t.filename).join(', '))
+
+const payload = { references: [] }
+await mockNuxt.callHook('prepare:types', payload)
+const expectedDst = template ? join(buildDir, 'types', 'theme-switch-animation.d.ts') : ''
+add('prepare:types references 注入模板路径', Boolean(template && payload.references.some((r) => r.path === template.dst)), JSON.stringify(payload.references))
+add('vite.vue.script.globalTypeFiles 同步登记', Boolean(template && mockNuxt.options.vite?.vue?.script?.globalTypeFiles?.includes(template.dst)), JSON.stringify(mockNuxt.options.vite?.vue))
+
+const importDirs = []
+await mockNuxt.callHook('imports:dirs', importDirs)
+add('composables 自动导入目录注册', importDirs.some((d) => d.replace(/\\\\/g, '/').endsWith('nuxt-runtime/composables')), JSON.stringify(importDirs))
+
+let generatedDtsPath = ''
+if (template) {
+  const contents = await template.getContents({})
+  generatedDtsPath = template.dst || expectedDst
+  mkdirSync(dirname(generatedDtsPath), { recursive: true })
+  writeFileSync(generatedDtsPath, contents)
+  for (const name of ['ThemeAnimationType', 'ThemeAnimationDirection', 'ThemeAnimationCellShape']) {
+    add('模板包含全局类型 ' + name, contents.includes('type ' + name + ' ='), '')
+  }
+}
+console.log(JSON.stringify({ checks, generatedDtsPath }))
 `
 
 /** jsdom 环境装配：bundle 里是自带框架的自包含代码，只缺 DOM */
@@ -332,7 +395,76 @@ async function checkTarget(target, workDir, tarball) {
     if (result.status !== 0) {
       throw new Error(`nuxt3 运行入口失败（${result.status}）：\n${result.stdout ?? ''}\n${result.stderr ?? ''}`)
     }
-    checks = JSON.parse(result.stdout.trim().split(/\r?\n/).pop()).checks
+    const parsed = JSON.parse(result.stdout.trim().split(/\r?\n/).pop())
+    checks = parsed.checks
+    const generatedDtsPath = parsed.generatedDtsPath
+    if (generatedDtsPath && existsSync(generatedDtsPath)) {
+      // 用真实 tsc 验证生成声明 + tsconfig references 方式可让消费方免 import 使用全部 3 个全局类型：
+      // 正向（合法联合类型与同名值/类型合并）必须 exit 0；负向（非法字面量）必须报 TS2322，证明解析到真实类型而非 any。
+      const tscBin = join(projectDir, 'node_modules', 'typescript', 'bin', 'tsc')
+      const baseTsconfig = {
+        compilerOptions: {
+          strict: true,
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          lib: ['ES2022', 'DOM'],
+          skipLibCheck: false,
+          types: [],
+          noEmit: true,
+        },
+      }
+      writeFileSync(
+        join(projectDir, 'consumer-positive.ts'),
+        [
+          "import { ThemeAnimationType as ThemeAnimationTypeValue } from 'theme-switch-animation'",
+          'const a: ThemeAnimationType = ThemeAnimationTypeValue.CIRCLE',
+          "const d: ThemeAnimationDirection = 'ttb'",
+          "const s: ThemeAnimationCellShape = 'dot'",
+          'export { a, d, s }',
+          '',
+        ].join('\n'),
+      )
+      writeFileSync(
+        join(projectDir, 'tsconfig.positive.json'),
+        JSON.stringify({ ...baseTsconfig, files: [generatedDtsPath, join(projectDir, 'consumer-positive.ts')] }),
+      )
+      const pos = spawnSync(process.execPath, [tscBin, '-p', join(projectDir, 'tsconfig.positive.json')], {
+        cwd: projectDir,
+        encoding: 'utf8',
+        timeout: 120_000,
+      })
+      checks.push({
+        name: 'tsc strict 下全局类型免 import 正向编译通过（含同名 type/value 合并）',
+        ok: pos.status === 0,
+        detail: pos.status === 0 ? '' : `${pos.stdout ?? ''}${pos.stderr ?? ''}`.slice(-600),
+      })
+
+      writeFileSync(
+        join(projectDir, 'consumer-negative.ts'),
+        [
+          "const badDir: ThemeAnimationDirection = 'diagonal'",
+          "const badShape: ThemeAnimationCellShape = 'triangle-dot'",
+          'export { badDir, badShape }',
+          '',
+        ].join('\n'),
+      )
+      writeFileSync(
+        join(projectDir, 'tsconfig.negative.json'),
+        JSON.stringify({ ...baseTsconfig, files: [generatedDtsPath, join(projectDir, 'consumer-negative.ts')] }),
+      )
+      const neg = spawnSync(process.execPath, [tscBin, '-p', join(projectDir, 'tsconfig.negative.json')], {
+        cwd: projectDir,
+        encoding: 'utf8',
+        timeout: 120_000,
+      })
+      const negOut = `${neg.stdout ?? ''}${neg.stderr ?? ''}`
+      checks.push({
+        name: '非法方向/格形字面量被全局类型拒绝（TS2322，非 any）',
+        ok: neg.status !== 0 && negOut.includes('TS2322'),
+        detail: neg.status === 0 ? '非法字面量竟然编译通过（类型退化成了 any？）' : `exit=${neg.status}`,
+      })
+    }
   } else if (target.id === 'svelte4') {
     const svelteRequire = createRequire(join(projectDir, 'package.json'))
     const { compile } = svelteRequire('svelte/compiler')
@@ -340,6 +472,73 @@ async function checkTarget(target, workDir, tarball) {
     writeFileSync(join(projectDir, 'compat-app.mjs'), compiled.js.code)
     const bundlePath = await bundle(projectDir, SVELTE_ENTRY, 'compat-svelte')
     checks = (await runInJsdom(bundlePath)).checks
+
+    // 文档 Svelte 4 示例块（README 双语 / requirements §6.4 / 文档站 CodePanel 同源于此 fixture）：
+    // 必须在真实 Svelte 4.0.0 编译器与 svelte-check 下双双通过，而非只用 Svelte 5 编译器看语法能过。
+    const fixtureCode = readFileSync(join(ROOT, 'playgrounds/svelte/examples-svelte4/quick-start.svelte'), 'utf8')
+    const positiveDir = join(projectDir, 'svelte4-doc-positive')
+    const negativeDir = join(projectDir, 'svelte4-doc-negative')
+    mkdirSync(positiveDir, { recursive: true })
+    mkdirSync(negativeDir, { recursive: true })
+    const positiveFile = join(positiveDir, 'QuickStart.svelte')
+    writeFileSync(positiveFile, fixtureCode)
+    const tsconfig = {
+      compilerOptions: {
+        target: 'ES2020',
+        module: 'ESNext',
+        moduleResolution: 'bundler',
+        strict: true,
+        skipLibCheck: true,
+        types: [],
+      },
+      files: ['./QuickStart.svelte'],
+    }
+    writeFileSync(join(positiveDir, 'tsconfig.json'), JSON.stringify(tsconfig, null, 2))
+
+    const posCompiled = compile(fixtureCode, { generate: 'dom', dev: false, filename: 'QuickStart.svelte' })
+    checks.push({
+      name: '文档 Svelte 4 示例经 Svelte 4.0.0 compiler 编译成功且 click 编译为事件监听而非字符串属性',
+      ok: posCompiled.js.code.length > 0 && !posCompiled.js.code.includes('"onclick"'),
+      detail: posCompiled.js.code.includes('"onclick"') ? '产物仍含 "onclick" 字符串属性绑定' : '',
+    })
+
+    const svelteCheckPkg = svelteRequire.resolve('svelte-check/package.json')
+    const svelteCheckBinRaw = join(dirname(svelteCheckPkg), 'bin', 'svelte-check')
+    const svelteCheckBin = existsSync(svelteCheckBinRaw) ? svelteCheckBinRaw : `${svelteCheckBinRaw}.js`
+    const checkEnv = { ...process.env, NODE_PATH: projectDir }
+    const posCheck = spawnSync(process.execPath, [svelteCheckBin, '--tsconfig', join(positiveDir, 'tsconfig.json'), '--output', 'human'], {
+      cwd: projectDir,
+      encoding: 'utf8',
+      timeout: 180_000,
+      env: checkEnv,
+    })
+    const posOut = `${posCheck.stdout ?? ''}${posCheck.stderr ?? ''}`
+    checks.push({
+      name: '文档 Svelte 4 示例通过 Svelte 4.0.0 svelte-check（0 errors）',
+      ok: posCheck.status === 0,
+      detail: posCheck.status === 0 ? '' : posOut.slice(-800),
+    })
+
+    // 负向自证：门禁本身必须能抓住验收时发现的 use:trigger + onclick 混搭（否则正例 0 错可能只是没查）
+    const negativeCode = fixtureCode.replace('use:trigger on:click={toggleTheme}', 'use:trigger onclick={toggleTheme}')
+    if (negativeCode === fixtureCode) {
+      checks.push({ name: '负向探针构造成功', ok: false, detail: 'fixture 中未找到预期按钮行' })
+    } else {
+      writeFileSync(join(negativeDir, 'QuickStart.svelte'), negativeCode)
+      writeFileSync(join(negativeDir, 'tsconfig.json'), JSON.stringify(tsconfig, null, 2))
+      const negCheck = spawnSync(process.execPath, [svelteCheckBin, '--tsconfig', join(negativeDir, 'tsconfig.json'), '--output', 'human'], {
+        cwd: projectDir,
+        encoding: 'utf8',
+        timeout: 180_000,
+        env: checkEnv,
+      })
+      const negOut = `${negCheck.stdout ?? ''}${negCheck.stderr ?? ''}`
+      checks.push({
+        name: 'Svelte 4 svelte-check 能拦截 use:trigger + onclick 混搭反例',
+        ok: negCheck.status !== 0 && /onclick/.test(negOut),
+        detail: `exit=${negCheck.status}`,
+      })
+    }
   } else {
     const bundlePath = await bundle(projectDir, target.id === 'react18' ? REACT_ENTRY : VUE_ENTRY, `compat-${target.id}`)
     checks = (await runInJsdom(bundlePath)).checks

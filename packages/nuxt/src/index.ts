@@ -1,15 +1,52 @@
 import type { NuxtModule } from '@nuxt/schema'
 import * as kit from '@nuxt/kit'
 
-const { addImportsDir, createResolver, defineNuxtModule } = kit
+const { addImportsDir, addTemplate, createResolver, defineNuxtModule } = kit
+
+/**
+ * 全局类型模板内容（原生 `addTypeTemplate` 与 kit <3.5.4 的 `addTemplate` 兼容路径共用同一来源，
+ * 避免两条路径产出的声明漂移）。
+ */
+function getGlobalTypesContents(): string {
+  return [
+    '// 自动生成（theme-switch-animation/nuxt 模块）——请勿手改',
+    // ThemeAnimationType / ThemeAnimationDirection 既是常量对象又是同名类型：自动导入只给值含义，这里补类型含义
+    'declare global {',
+    "  type ThemeAnimationType = import('theme-switch-animation/vue').ThemeAnimationType",
+    "  type ThemeAnimationDirection = import('theme-switch-animation/vue').ThemeAnimationDirection",
+    // ThemeAnimationCellShape 是纯类型选项（QR_GRID 的 cellShape），自动导入覆盖不到，同样补上
+    "  type ThemeAnimationCellShape = import('theme-switch-animation/vue').ThemeAnimationCellShape",
+    '}',
+    'export {}',
+    '',
+  ].join('\n')
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/**
+ * 与 kit `addTypeTemplate` 对齐的 `vite.vue.script.globalTypeFiles` 合并：
+ * Vue `<script setup>` 的类型宏（如 `defineProps<{ type: ThemeAnimationType }>`）依赖该列表解析全局类型文件。
+ */
+function mergeViteGlobalTypeFile(viteOptions: unknown, dst: string): void {
+  if (!isRecord(viteOptions)) return
+  const vue = isRecord(viteOptions.vue) ? viteOptions.vue : (viteOptions.vue = {})
+  const script = isRecord(vue.script) ? vue.script : (vue.script = {})
+  const current = Array.isArray(script.globalTypeFiles)
+    ? script.globalTypeFiles.filter((value): value is string => typeof value === 'string')
+    : []
+  if (!current.includes(dst)) current.push(dst)
+  script.globalTypeFiles = current
+}
 
 /**
  * `addTypeTemplate` 是 `@nuxt/kit` **3.5.4** 才补上的命名导出（peer 声明却是 `>=3`）。
  * 静态 `import { addTypeTemplate }` 在 3.0.0–3.5.3 上会让 ESM 链接阶段直接抛
  * "does not provide an export named 'addTypeTemplate'"，整个模块入口不可用——
  * 2026-12-24 的最低版本矩阵（scripts/verify-minimum-versions.mjs，kit@3.0.0）实测到的真实缺陷。
- * 因此改成命名空间访问 + 运行时守卫：早期 3.x 仍能加载模块（只是少了全局类型补充），
- * 开发态再提示升级，而不是让消费者在 import 阶段就崩。
+ * 因此保留命名空间访问 + 运行时分支：早期 3.x 走 `addTemplate` + `prepare:types` 兼容注册。
  */
 const addTypeTemplate: typeof kit.addTypeTemplate | undefined = kit.addTypeTemplate
 
@@ -36,37 +73,33 @@ const module: NuxtModule = defineNuxtModule({
     name: 'theme-switch-animation',
     configKey: 'themeSwitchAnimation',
   },
-  setup() {
+  setup(_options, nuxt) {
     const { resolve } = createResolver(import.meta.url)
     // 发布产物 dist/nuxt.mjs 与 dist/nuxt-runtime/ 同级；addImportsDir 指向目录而非单文件（§4）
     addImportsDir(resolve('./nuxt-runtime/composables'))
 
     // 同名类型的全局补充（见上文约束 2）；类型从包公开子路径取，保持与 dist 类型单一来源。
-    // @nuxt/kit < 3.5.4 没有 addTypeTemplate：跳过类型补充但不阻断模块加载（见文件头的守卫说明）。
-    if (typeof addTypeTemplate !== 'function') {
-      if (process.env.NODE_ENV !== 'production') {
-        console.warn(
-          '[theme-switch-animation] 当前 @nuxt/kit 缺少 addTypeTemplate（< 3.5.4），已跳过全局类型补充；升级 @nuxt/kit 后 ThemeAnimationType 等全局类型才会生成。',
-        )
-      }
-      return
+    // kit >= 3.5.4 走官方 addTypeTemplate（内部同样写 build.templates 并挂 prepare:types）；
+    // kit 3.0.0–3.5.3 用同一版本的 addTemplate + prepare:types hook 复刻官方步骤（kit 3.0 已具备这两个 API），
+    // 不再跳过全局类型，使「仅加 modules 即可免 import 使用全部类型」在 @nuxt/kit >=3 全区间成立。
+    if (typeof addTypeTemplate === 'function') {
+      addTypeTemplate({
+        filename: 'types/theme-switch-animation.d.ts',
+        getContents: getGlobalTypesContents,
+      })
+    } else {
+      const template = addTemplate({
+        filename: 'types/theme-switch-animation.d.ts',
+        getContents: getGlobalTypesContents,
+      })
+      nuxt.hook('prepare:types', (payload) => {
+        payload.references = payload.references ?? []
+        if (!payload.references.some((ref) => 'path' in ref && ref.path === template.dst)) {
+          payload.references.push({ path: template.dst })
+        }
+      })
+      mergeViteGlobalTypeFile(nuxt.options.vite, template.dst)
     }
-    addTypeTemplate({
-      filename: 'types/theme-switch-animation.d.ts',
-      getContents: () =>
-        [
-          '// 自动生成（theme-switch-animation/nuxt 模块）——请勿手改',
-          // ThemeAnimationType / ThemeAnimationDirection 既是常量对象又是同名类型：自动导入只给值含义，这里补类型含义
-          'declare global {',
-          "  type ThemeAnimationType = import('theme-switch-animation/vue').ThemeAnimationType",
-          "  type ThemeAnimationDirection = import('theme-switch-animation/vue').ThemeAnimationDirection",
-          // ThemeAnimationCellShape 是纯类型选项（QR_GRID 的 cellShape），自动导入覆盖不到，同样补上
-          "  type ThemeAnimationCellShape = import('theme-switch-animation/vue').ThemeAnimationCellShape",
-          '}',
-          'export {}',
-          '',
-        ].join('\n'),
-    })
   },
 })
 

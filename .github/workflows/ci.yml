@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    # 默认只有 opened/synchronize/reopened，打/撤 changeset:skip 标签不会触发门禁重跑；
+    # 显式订阅 labeled / unlabeled。不订阅 edited：改 PR 标题/描述不应重跑全部构建矩阵
+    # （仅改描述不会自动重跑 changeset coverage，需要时可手动 rerun workflow 或再推提交）。
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 # 纯读流程（lint / typecheck / test / build），显式收紧 GITHUB_TOKEN（actions/missing-workflow-permissions）
 permissions:

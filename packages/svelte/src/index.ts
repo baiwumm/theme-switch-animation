@@ -42,8 +42,8 @@ export type CreateThemeAnimationOptions = Omit<ThemeAnimationOptions, 'isDark'> 
 }
 
 export interface CreateThemeAnimationResult<T extends HTMLElement = HTMLButtonElement> {
-  /** 挂到触发元素上（`use:trigger`）；CIRCLE 等中心扩散类以该元素中心为圆心 */
-  trigger: Action<T>
+  /** 挂到触发元素上（Svelte 4 用 `use:trigger`；Svelte 5.29+ 通过 `fromAction(trigger)` 转 attachment）；CIRCLE 等中心扩散类以该元素中心为圆心 */
+  trigger: Action<T, void>
   toggleTheme: () => void
   /** 当前暗色状态；非受控多实例间以 html class 为事实源自动同步 */
   isDark: Readable<boolean>
@@ -105,7 +105,8 @@ function toAnimationOptions(options: CreateThemeAnimationOptions): ThemeAnimatio
  * `localStorage`，`onMount` 在服务端是 no-op，可在 SvelteKit SSR 中安全执行。
  *
  * 必须在组件初始化期间同步调用（与 Vue 的 composable 需要 setup 上下文一致）：内部用
- * `onMount` 注册挂载恢复 / 观察器 / 卸载清理。返回的 `trigger` 是 `use:` action，卸载时清空
+ * `onMount` 注册挂载恢复 / 观察器 / 卸载清理。返回的 `trigger` 兼容 Svelte 4 的 `use:` action（Svelte 5.29+
+ * 通过 `fromAction(trigger)` 转为 attachment），卸载时清空
  * 触发元素引用（避免残留节点 `getBoundingClientRect()` 全 0 把圆心算到视口左上角）。
  */
 export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
@@ -142,7 +143,7 @@ export function createThemeAnimation<T extends HTMLElement = HTMLButtonElement>(
   const restoreProperties: Array<() => void> = []
 
   let triggerEl: T | null = null
-  const trigger: Action<T> = (node) => {
+  const trigger: Action<T, void> = (node) => {
     triggerEl = node
     return {
       destroy() {

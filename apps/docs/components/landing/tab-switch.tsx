@@ -19,6 +19,7 @@ const marks: Record<CodeFramework, ComponentType<{ className?: string }>> = {
   react: ReactMark,
   vue: VueMark,
   svelte: SvelteMark,
+  svelte4: SvelteMark,
   nuxt: NuxtMark,
   next: NextMark,
 }

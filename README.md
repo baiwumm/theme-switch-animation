@@ -98,6 +98,30 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 
 ### 🧡 Svelte 4+ / SvelteKit
 
+Svelte 5.29+ (`fromAction` + `{@attach}` attachment):
+
+<!-- svelte-doc-sample: 5 -->
+```svelte
+<script lang="ts">
+  import { fromAction } from 'svelte/attachments'
+  import { ThemeAnimationType, createThemeAnimation } from 'theme-switch-animation/svelte'
+
+  const { trigger, toggleTheme, isDark } = createThemeAnimation<HTMLButtonElement>({
+    animationType: ThemeAnimationType.CIRCLE,
+    reverse: 'auto',
+  })
+
+  const attachTrigger = fromAction(trigger)
+</script>
+
+<button {@attach attachTrigger} onclick={toggleTheme}>
+  {$isDark ? '🌙' : '☀️'}
+</button>
+```
+
+Svelte 4 (and Svelte 5.0–5.28 without `svelte/attachments`) — standard action directive + `on:click`:
+
+<!-- svelte-doc-sample: 4 -->
 ```svelte
 <script lang="ts">
   import { ThemeAnimationType, createThemeAnimation } from 'theme-switch-animation/svelte'
@@ -108,14 +132,22 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
   })
 </script>
 
-<button use:trigger onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
+<button use:trigger on:click={toggleTheme}>
+  {$isDark ? '🌙' : '☀️'}
+</button>
 ```
 
-`trigger` is an action (`use:trigger`), and `isDark` / `finished` are readable stores. Svelte 4 uses
-`on:click` instead of `onclick`. In controlled mode `isDark` accepts a boolean or a `Readable<boolean>`
-store, and `$isDark` is always derived from that external source: clicks only call `onChange` (no optimistic
-override when `onChange` is a no-op or throws), external boolean edits and `boolean ↔ store` rebinding
-re-subscribe without leaking old stores, and controlled ↔ uncontrolled switching is supported.
+Do not mix the two generations: on Svelte 4, `use:trigger` with `onclick` fails type-checking under
+`<script lang="ts">` (`TS2322`) and compiles to an inert HTML attribute string at runtime (plain `<script>`
+is not strictly type-checked, so always write `on:click` with `use:trigger`). The Svelte entry exports
+`createThemeAnimation` (not `useThemeAnimation`); `isDark` / `finished` are readable stores. `finished`
+is the Promise of the latest transition and rejects on errors other than a skipped transition (`AbortError`);
+the library attaches a silent `catch` to avoid global `unhandledrejection` noise, so callers who explicitly
+`await` it should still handle rejections themselves. In controlled mode `isDark` accepts a boolean or a
+`Readable<boolean>` store, and `$isDark` is always derived from that external source: clicks only call
+`onChange` (no optimistic override when `onChange` is a no-op or throws), external boolean edits and
+`boolean ↔ store` rebinding re-subscribe without leaking old stores, and controlled ↔ uncontrolled
+switching is supported.
 
 ### 💚 Nuxt 3+
 
@@ -127,7 +159,9 @@ export default defineNuxtConfig({
 ```
 
 `useThemeAnimation`, `ThemeAnimationType`, `ThemeAnimationDirection`, `SKIP_TRANSITION`, `observeThemeClass` and
-`THEME_STORAGE_KEY` are auto-imported.
+`THEME_STORAGE_KEY` are auto-imported. The module also registers global types `ThemeAnimationType`,
+`ThemeAnimationDirection`, and `ThemeAnimationCellShape` (usable without `import type` across the whole
+`@nuxt/kit >=3` range; on kit 3.0.0–3.5.3 without `addTypeTemplate` it falls back to `addTemplate` + `prepare:types`).
 
 ## 🎬 Animation types
 
@@ -153,7 +187,7 @@ orthogonal to `direction` (which decides the axis) and applies to the 11 types m
 | --- | --- | --- | --- |
 | `animationType` | `ThemeAnimationType` | `CIRCLE` | one of the 15 types |
 | `duration` | `number` | `750` | milliseconds, clamped to `60000` (keeps the cleanup timer inside `setTimeout`'s 32-bit ceiling) |
-| `easing` | `string` | `'ease-in-out'` | any CSS timing function, `linear()` included |
+| `easing` | `string` | `'ease-in-out'` | CSS timing function (`linear()` included); invalid values silently fall back to `'ease-in-out'`. Validation uses browser `CSS.supports`, so when mask CSS is generated in SSR/Node (no `CSS.supports`) a custom value also falls back to `'ease-in-out'` while the browser-side transition uses your custom easing |
 | `reverse` | `boolean \| 'auto'` | `false` | 11 types; ignored by the rest |
 | `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | `'ltr'` | `BLINDS` / `SCAN` / `QR_GRID`, plus the axis of `CURTAIN`; `ThemeAnimationDirection` constants are also exported |
 | `darkClassName` | `string` | `'dark'` | single class token (whitespace falls back to `'dark'`); locked at mount — remount to change it |
