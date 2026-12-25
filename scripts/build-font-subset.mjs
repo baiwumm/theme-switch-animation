@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * 重裁 Maple Mono CN 子集字体并同步 `apps/docs/app/globals.css` 的 `unicode-range` 与统计注释。
+ * 重裁 Maple Mono CN 子集字体并同步 `apps/docs/app/globals.css` 的 `url` / `unicode-range` 与统计注释。
+ * 输出文件名带内容哈希 `maple-mono-cn-regular.<sha256 前 12 位>.woff2`，落盘新文件与 CSS 后自动清理
+ * 同目录下旧哈希或未哈希的受管子集字体（OFL.txt 及其他文件不动），避免多版本旧字体一起进 out。
  *
  * 上游原字体（1,772,496 字节、完整字形）不额外落进仓库或本地缓存：直接按 git blob SHA 从本仓库
  * git 对象库读取（历史提交 4c34eda^ = 2e4ba92 中的字体二进制），并用 SHA-256 锁死基线字节。
@@ -14,18 +16,21 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { Buffer } from 'node:buffer'
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as fontkit from 'fontkit'
 import subsetFont from 'subset-font'
 import {
+  buildFontFileNameForBytes,
   buildSubsetCharacterSet,
   collectSiteTextFromOut,
   codepointsToIntervals,
   formatCodepoint,
   formatUnicodeRangeDeclaration,
+  isManagedSubsetFontFileName,
   replaceFontSubsetComment,
+  replaceFontSubsetUrl,
   replaceUnicodeRangeDeclaration,
 } from './lib/font-subset.mjs'
 import { verifyFontSubset } from './verify-font-subset.mjs'
@@ -35,6 +40,7 @@ const ROOT = resolve(import.meta.dirname, '..')
 export const BASELINE_FONT = {
   commit: '2e4ba92cc43589fdb850abbe4491e5673c7557e1',
   blobSha: '41fafd653053161890c56c27125b9188ea8a2530',
+  // 历史 commit 2e4ba92 上的基线 blob 路径（当时是未哈希文件名，仅用于 git show 历史 blob，非当前输出路径）
   pathInRepo: 'apps/docs/public/fonts/maple-mono-cn-regular.woff2',
   sha256: '1c268d91c659776eb16cf2530c63f0f3feb1ea6d597a603041c2722fb01cfbd1',
   bytes: 1772496,
@@ -74,7 +80,8 @@ export function loadBaselineFontBuffer({ sourcePath, root = ROOT } = {}) {
 export async function buildFontSubset({
   outDir = join(ROOT, 'apps/docs/out'),
   cssPath = join(ROOT, 'apps/docs/app/globals.css'),
-  fontPath = join(ROOT, 'apps/docs/public/fonts/maple-mono-cn-regular.woff2'),
+  fontDir = join(ROOT, 'apps/docs/public/fonts'),
+  fontPath,
   sourcePath,
 } = {}) {
   const { files, text } = collectSiteTextFromOut(outDir)
@@ -114,7 +121,18 @@ export async function buildFontSubset({
 
   const intervals = codepointsToIntervals(cps)
   const declaration = formatUnicodeRangeDeclaration(intervals, 7)
-  let nextCss = replaceUnicodeRangeDeclaration(readFileSync(cssPath, 'utf8'), declaration)
+  const targetFileName = buildFontFileNameForBytes(subsetBuf)
+  const effectiveFontDir = fontPath ? dirname(fontPath) : fontDir
+  if (fontPath && basename(fontPath) !== targetFileName) {
+    throw new Error(
+      `--font 指定文件名（${basename(fontPath)}）与字体内容哈希文件名（${targetFileName}）不一致；请改用 --font-dir 指定输出目录`,
+    )
+  }
+  const targetFontPath = join(effectiveFontDir, targetFileName)
+
+  let nextCss = readFileSync(cssPath, 'utf8')
+  nextCss = replaceFontSubsetUrl(nextCss, `/fonts/${targetFileName}`)
+  nextCss = replaceUnicodeRangeDeclaration(nextCss, declaration)
   nextCss = replaceFontSubsetComment(nextCss, {
     subsetCodepointCount: cps.length,
     byteLength: subsetBuf.length,
@@ -123,15 +141,33 @@ export async function buildFontSubset({
   })
 
   // 原子写（临时文件 + rename），避免中途异常留下半截字体或半截 CSS
-  const fontTmp = `${fontPath}.tmp-${process.pid}`
+  const fontTmp = `${targetFontPath}.tmp-${process.pid}`
   const cssTmp = `${cssPath}.tmp-${process.pid}`
   writeFileSync(fontTmp, subsetBuf)
   writeFileSync(cssTmp, nextCss, 'utf8')
-  renameSync(fontTmp, fontPath)
+  renameSync(fontTmp, targetFontPath)
   renameSync(cssTmp, cssPath)
 
-  // 写完立即在同一进程内复核（同时确认 out 里是否有刚更新的 CSS 引用不影响源 css 校验）
-  const verification = verifyFontSubset({ outDir, cssPath, fontPath })
+  // 新字体与新 CSS 落盘后再清理旧哈希/未哈希旧字体：只匹配受管命名，绝不触碰 OFL.txt 或其他字体文件
+  const removedOldFontFiles = []
+  if (existsSync(effectiveFontDir)) {
+    for (const name of readdirSync(effectiveFontDir)) {
+      if (isManagedSubsetFontFileName(name) && name !== targetFileName) {
+        unlinkSync(join(effectiveFontDir, name))
+        removedOldFontFiles.push(name)
+      }
+    }
+  }
+  removedOldFontFiles.sort()
+
+  // 写完立即在同一进程内复核源 CSS / public 字体 / out 文本覆盖（checkOutFont=false 是因为 out 要等下一次 next build 才同步新 public 文件）
+  const verification = verifyFontSubset({
+    outDir,
+    cssPath,
+    publicDir: dirname(effectiveFontDir),
+    fontPath: targetFontPath,
+    checkOutFont: false,
+  })
   if (!verification.ok) {
     throw new Error(`重裁后自检未通过：\n${verification.errors.map((e) => `  - ${e}`).join('\n')}`)
   }
@@ -139,6 +175,9 @@ export async function buildFontSubset({
   return {
     beforeBytes: sourceBuf.length,
     afterBytes: subsetBuf.length,
+    fontFileName: targetFileName,
+    fontPublicUrl: `/fonts/${targetFileName}`,
+    removedOldFontFiles,
     glyphCount: subsetFontObj.numGlyphs,
     codepointCount: cps.length,
     intervalCount: intervals.length,
@@ -156,6 +195,7 @@ if (isMain) {
     if (argv[i] === '--source') opts.sourcePath = argv[++i]
     else if (argv[i] === '--out') opts.outDir = resolve(argv[++i])
     else if (argv[i] === '--css') opts.cssPath = resolve(argv[++i])
+    else if (argv[i] === '--font-dir') opts.fontDir = resolve(argv[++i])
     else if (argv[i] === '--font') opts.fontPath = resolve(argv[++i])
     else {
       console.error(`未知参数: ${argv[i]}`)
@@ -168,7 +208,11 @@ if (isMain) {
       `[font-subset] 重裁完成：${result.beforeBytes.toLocaleString('en-US')} → ${result.afterBytes.toLocaleString('en-US')} 字节，` +
         `${result.codepointCount} 码点 / ${result.intervalCount} 个 unicode-range 区间 / 站点汉字 ${result.usedCjkCount} 个全部覆盖。`,
     )
-    console.log('[font-subset] 注意：若 out 内已内联了旧 CSS hash，请再跑一次 pnpm -C apps/docs build 让产物与 public 字体同步。')
+    console.log(
+      `[font-subset] 输出 ${result.fontPublicUrl}；清理旧子集字体 ${result.removedOldFontFiles.length} 个` +
+        `（${result.removedOldFontFiles.join('、') || '无'}）。`,
+    )
+    console.log('[font-subset] 注意：public 字体与 src URL 已更新，请再运行 pnpm -C apps/docs build 生成同步的 out 并跑完整覆盖门禁。')
   } catch (error) {
     console.error(`[font-subset] 重裁失败：${error.message}`)
     process.exit(1)

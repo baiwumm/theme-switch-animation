@@ -3,12 +3,14 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Maple Mono CN —— 自托管子集字体（与 better-admin / token-usage 端同源同命名）
+ * Maple Mono CN —— 自托管子集字体（上游与 better-admin / token-usage 端同源，文件名带内容哈希）
  *
  * 来源：Maple Mono（开源，OFL-1.1，https://github.com/subframe7536/maple-font v7.9）
  * 许可原文随字体一起发布：/fonts/OFL.txt（public 目录，静态导出会带进 out/）。
  * 上游完整字体：6893 码点 / 1,772,496 字节；当前子集：549 码点，woff2 110,872 字节
  * （保留上游全部非汉字字形 + 导出站点 out 实际用字；本行统计由 verify-font-subset.mjs 逐字核对）。
+ * 缓存安全：src 文件名携带内容 SHA-256 前 12 位（maple-mono-cn-regular.<hash>.woff2），字体字节一变 URL 即变，
+ * 不会把新 unicode-range 配到浏览器/CDN 缓存的旧 cmap 上；重裁自动清理 public/fonts 下旧哈希或未哈希旧文件。
  * 取舍（2026-12-24 先量后改）：1.77MB 单体在受限网络下约 17s 到达并在首屏绘制后换字（FOUT）；
  * 即使缩到约 110KB，swap 也会在 FCP 之后换字，故 font-display 用 optional：块期内到达首屏即用
  * Maple Mono，慢网首次访问直接定格系统字体、不换字、不抖动；同时不 preload（实测 preload 与首屏
@@ -19,7 +21,7 @@
  */
 @font-face {
   font-family: "Maple Mono CN";
-  src: url("/fonts/maple-mono-cn-regular.woff2") format("woff2");
+  src: url("/fonts/maple-mono-cn-regular.ffe9996d1a19.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: optional;
