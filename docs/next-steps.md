@@ -3,13 +3,7 @@
 > 本文件只装**还开着的待办**，做完一项删一项。2026-09-14 ~ 09-24 的十轮已完结记录（原 §1–§10
 > 台账）已随 docs 精简移出工作树，随时可查 git 历史：`git log --all -- docs/next-steps.md`。
 > 引擎矩阵环境（PW_DIR / FF_WORK_DIR）的固定路径见 AGENTS.md「引擎矩阵」小节。
-
-## §1 审计修复收尾（活动）
-
-- [ ] **（审计 P1-03 剩余）可复制示例的编译门禁**：示例文字与文档站示例已校准（2026-12-25），但
-      README 与 `apps/docs/constants/content.ts` 的代码片段仍是手写文本 / token 数组，未抽成
-      可编译 fixture，也未纳入 typecheck。验收：React / Vue / Svelte / Next / Nuxt 示例均由
-      fixture 实际编译，trigger 与受控状态可运行验证（对齐 `docs/archive/audit-2026-12-22-remediation-plan.md` P1-03）。
+> 原 §1（2026-12-22 审计修复收尾）已随 P1-03 示例编译门禁完成关闭并删除；§2 编号保持不变。
 
 ## §2 外部输入触发的排查项（≠ 已验，等使用者反馈）
 

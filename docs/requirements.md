@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.33（审计修复完成度复核与文档校准，未发版；见 §10 修订记录） |
+| 版本 | v1.34（审计 P1-03 示例编译门禁收尾，未发版；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
@@ -377,6 +377,13 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ## 10. 修订记录
 
+### v1.34（未发版，2026-12-25 审计 P1-03 示例编译门禁收尾）
+
+1. **P1-03 剩余项完成：可复制示例抽为可编译 fixture**：为五个框架各补一份真实示例，直接放进对应 playground 既有 typecheck 范围：`playgrounds/react/src/examples/quick-start.tsx`、`playgrounds/vue/src/examples/quick-start.vue`、`playgrounds/svelte/src/examples/quick-start.svelte`、`playgrounds/next/examples/controlled-theme-toggle.tsx`（next-themes 受控接线）、`playgrounds/nuxt/examples/nuxt-config.ts` 与 `quick-start.vue`（模块注册、自动导入与函数 ref 桥接）。React / Vue / Svelte / Next / Nuxt 各自 typecheck 均实际编译这些文件；trigger 与受控状态的运行路径仍由五个 playground 与既有实机验收覆盖。
+2. **文档站示例不再手写 token 数组**：新增 `scripts/generate-doc-examples.mjs`，从上述 fixture 读取源码并生成 `apps/docs/constants/code-samples.generated.ts`（保留每个 tab 的 output 注释行）；`apps/docs/constants/content.ts` 改为消费生成的 `codeSamples`，删除原手写 token helper 与五份数组；`apps/docs` 的 `typecheck` 先跑生成脚本 `--check`，fixture 改动后忘记重新生成会直接失败。
+3. **验收与收尾**：本地五个 playground 的 typecheck 全部通过（Nuxt 含根 build 与 `nuxt prepare`）；`apps/docs` 的 lint / typecheck / build 通过；根 typecheck、test（18 文件 425 例）与 lint（忽略本机 gitignored 验收证据）通过；`node scripts/generate-doc-examples.mjs --check` 通过。`docs/next-steps.md` §1 活动待办按「完成即删」移除（保留编号说明，§2 不变）；`docs/archive/` 历史报告与修复计划保持原样。**本轮不改动画类型（仍 15 种）、不改 core 运行时行为、不改根 README 与根 `package.json`，tarball 无变化，不记 changeset**（改动均在 playgrounds / apps/docs / scripts / docs，属 changeset 门禁自动豁免范围）。
+4. **2026-12-22 审计修复计划收尾状态**：计划内可执行项已全部完成；P1-03 五项（旧闭包示例、`useNextThemes` 误名、Vue/Nuxt 模板 ref、触发点措辞、示例编译门禁）全部收口。未完成的仅剩非本轮可执行事项：P2-2 LOGO_MASK 仍为设计稿、待立项决策；P2-05 Svelte 5.61.1→5.63.0 迁移按 v1.31 决策暂缓另立项；P2-02 的 OS 整屏缩放与 Safari / iOS 真机排查按计划留在 `docs/next-steps.md` §2 等外部反馈，不计入已完成。
+
 ### v1.33（未发版，2026-12-25 审计修复完成度复核与文档校准）
 
 1. **2026-12-22 审计修复完成度复核**：按修复计划逐项核对当前 `main`：P0-01～P0-04（CIRCLE_BLUR 末帧覆盖、受控属性暗→亮、跨标签同步、Svelte 受控状态与动态订阅）、P1-01（changeset 门禁）、P1-02（活文档 / README / roadmap 主体漂移）、P1-04（运行时边界与三个公开类型）、P2-01～P2-04（浏览器证据、最低版本矩阵、CSP / 供应链、文档站复制按钮 / OFL / 字体子集化）均已完成；P2-05 的 Vite / Vue 工具链四项已完成，Svelte 5.61.1→5.63.0 按 v1.31 决策暂缓、迁移另立项；P2-2 按 §6 设计候选只产出设计稿（v1.32），仍未立项、未新增动画类型；P2-02 的 OS 缩放与 Safari / iOS 真机仍按计划留在 `docs/next-steps.md` §2 等待外部反馈，不计入已完成。**P1-03 示例修复此前漏项**：`docs/README.zh-CN.md` 仍保留 `toggleTheme(); await finished` 旧闭包示例与不存在的 `useNextThemes()`，文档站 Vue / Nuxt 示例仍引用未定义的 `setTrigger`，且示例未抽成可编译 fixture、未纳入 typecheck；本轮已修正文档示例文字与文案，仍余示例编译门禁一项，登记在 `docs/next-steps.md` §1。另：v1.29 第 5 条与 §9 第 14 条曾把「证据脚本判定层 + CI 真实浏览器验收」标为 P1-03，实为修复计划 P2-01；历史修订条目按只增不改保留，以本条为准。
@@ -709,4 +716,4 @@ Svelte 框架接入并随 0.8.0 发版（分支 `feat/svelte-adapter` 合并为 
 
 ---
 
-**当前状态（2026-12-25）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.33。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿与 9 项推荐口径待立项决策见 `docs/logo-mask-design.md`；审计 P1-03 示例编译门禁收尾见 `docs/next-steps.md` §1；P2-05 Svelte 5.63 迁移暂缓另立项；真机缩放与 Safari/iOS 反馈排查见 `docs/next-steps.md` §2）。
+**当前状态（2026-12-25）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.34。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；2026-12-22 审计修复计划内可执行项已收尾（P1-03 示例编译门禁见 v1.34；P2-05 Svelte 5.63 迁移暂缓另立项）；剩余事项（P2-2 LOGO_MASK 设计稿与 9 项推荐口径待立项决策见 `docs/logo-mask-design.md`；真机缩放与 Safari/iOS 反馈排查见 `docs/next-steps.md` §2）。

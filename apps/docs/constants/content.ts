@@ -5,32 +5,20 @@ import {
   NPM_URL,
   REPO_URL,
 } from '@/constants/site'
+import type { CodeFramework } from './code-samples.generated'
+import { codeSamples } from './code-samples.generated'
+
+export type {
+  CodeFramework,
+  CodeLine,
+  Token,
+  TokenKind,
+} from './code-samples.generated'
 
 /* ---------------------------------------------------------------- types -- */
 
-export type TokenKind = 'kw' | 'str' | 'fn' | 'num' | 'com' | 'pln'
-
-export type Token = { text: string; t: TokenKind }
-
-export type CodeLine = {
-  tokens: Token[]
-  /** output 行在 tab 切换后逐字打出 */
-  output?: boolean
-}
-
 export type FeatureIcon =
   'braces' | 'sparkles' | 'plug-zap' | 'link' | 'shield' | 'sliders'
-
-/* ---------------------------------------------------------------- helpers -- */
-
-const p = (text: string): Token => ({ text, t: 'pln' })
-const k = (text: string): Token => ({ text, t: 'kw' })
-const f = (text: string): Token => ({ text, t: 'fn' })
-const s = (text: string): Token => ({ text, t: 'str' })
-const n = (text: string): Token => ({ text, t: 'num' })
-const c = (text: string): Token => ({ text, t: 'com' })
-
-const blank: CodeLine = { tokens: [] }
 
 /* ---------------------------------------------------------------- site -- */
 
@@ -64,8 +52,6 @@ export const hero = {
 
 /* ---------------------------------------------------------------- code -- */
 
-export type CodeFramework = 'react' | 'vue' | 'svelte' | 'nuxt' | 'next'
-
 export const codePanel = {
   title: 'theme-switch-animation · 60 秒上手',
   caption: '同一份 options 对象 · 五个入口',
@@ -76,291 +62,7 @@ export const codePanel = {
     { id: 'nuxt', label: 'Nuxt' },
     { id: 'next', label: 'Next.js' },
   ] satisfies { id: CodeFramework; label: string }[],
-  samples: {
-    react: [
-      {
-        tokens: [
-          k('import'),
-          p(' { '),
-          f('ThemeAnimationType'),
-          p(', '),
-          f('useThemeAnimation'),
-          p(' } '),
-          k('from'),
-          s(" 'theme-switch-animation/react'"),
-        ],
-      },
-      blank,
-      {
-        tokens: [
-          k('const'),
-          p(' { ref, toggleTheme, isDark, finished } = '),
-          f('useThemeAnimation'),
-          p('({'),
-        ],
-      },
-      {
-        tokens: [
-          p('  animationType: '),
-          f('ThemeAnimationType'),
-          p('.'),
-          n('CIRCLE'),
-          p(','),
-        ],
-      },
-      { tokens: [p('  duration: '), n('750'), p(', '), c('// 默认 750ms')] },
-      { tokens: [p('})')] },
-      blank,
-      {
-        tokens: [k('return'), p(' <button ref={ref} onClick={toggleTheme}>')],
-      },
-      { tokens: [p('  {isDark ? '), s("'🌙'"), p(' : '), s("'☀️'"), p('}')] },
-      { tokens: [p('</button>')] },
-      {
-        output: true,
-        tokens: [c('// → finished 兑现,本次 750ms 揭幕正式落幕')],
-      },
-    ] satisfies CodeLine[],
-    vue: [
-      {
-        tokens: [
-          k('import'),
-          p(' { '),
-          f('ThemeAnimationType'),
-          p(', '),
-          f('useThemeAnimation'),
-          p(' } '),
-          k('from'),
-          s(" 'theme-switch-animation/vue'"),
-        ],
-      },
-      blank,
-      {
-        tokens: [
-          k('const'),
-          p(' { triggerRef, toggleTheme, isDark } = '),
-          f('useThemeAnimation'),
-          p('<'),
-          f('HTMLButtonElement'),
-          p('>({'),
-        ],
-      },
-      {
-        tokens: [
-          p('  animationType: '),
-          f('ThemeAnimationType'),
-          p('.'),
-          n('RIPPLE'),
-          p(','),
-        ],
-      },
-      { tokens: [p('})')] },
-      { tokens: [c('// 模板 ref 需函数桥接,写入 triggerRef.value')] },
-      {
-        tokens: [
-          k('const'),
-          p(' '),
-          f('setTrigger'),
-          p(' = (el: unknown) => {'),
-        ],
-      },
-      {
-        tokens: [
-          p('  triggerRef.value = (el as HTMLButtonElement | null) ?? null'),
-        ],
-      },
-      { tokens: [p('}')] },
-      blank,
-      {
-        tokens: [
-          p('<button :ref='),
-          s('"setTrigger"'),
-          p(' @click='),
-          s('"toggleTheme"'),
-          p('>'),
-        ],
-      },
-      {
-        tokens: [p('  {{ isDark ? '), s("'🌙'"), p(' : '), s("'☀️'"), p(' }}')],
-      },
-      { tokens: [p('</button>')] },
-      {
-        output: true,
-        tokens: [c('// → 转场回调内 await nextTick(),DOM 更新后才截图')],
-      },
-    ] satisfies CodeLine[],
-    svelte: [
-      {
-        tokens: [
-          k('import'),
-          p(' { '),
-          f('createThemeAnimation'),
-          p(', '),
-          f('ThemeAnimationType'),
-          p(' } '),
-          k('from'),
-          s(" 'theme-switch-animation/svelte'"),
-        ],
-      },
-      blank,
-      {
-        tokens: [
-          k('const'),
-          p(' { trigger, toggleTheme, isDark } = '),
-          f('createThemeAnimation'),
-          p('({'),
-        ],
-      },
-      {
-        tokens: [
-          p('  animationType: '),
-          f('ThemeAnimationType'),
-          p('.'),
-          n('CIRCLE'),
-          p(','),
-        ],
-      },
-      { tokens: [p('  reverse: '), s("'auto'"), p(',')] },
-      { tokens: [p('})')] },
-      blank,
-      {
-        tokens: [p('<button use:trigger onclick={toggleTheme}>')],
-      },
-      { tokens: [p('  {$isDark ? '), s("'🌙'"), p(' : '), s("'☀️'"), p('}')] },
-      { tokens: [p('</button>')] },
-      {
-        output: true,
-        tokens: [c('// → trigger 是 action;isDark 是 Readable store')],
-      },
-    ] satisfies CodeLine[],
-    nuxt: [
-      { tokens: [c('// nuxt.config.ts —— 注册模块即可')] },
-      { tokens: [p('modules: ['), s("'theme-switch-animation/nuxt'"), p(']')] },
-      blank,
-      { tokens: [c('// 组件内零 import,自动导入自带完整类型提示')] },
-      {
-        tokens: [
-          k('const'),
-          p(' { triggerRef, toggleTheme, isDark } = '),
-          f('useThemeAnimation'),
-          p('({'),
-        ],
-      },
-      {
-        tokens: [
-          p('  animationType: '),
-          f('ThemeAnimationType'),
-          p('.'),
-          n('RIPPLE'),
-          p(','),
-        ],
-      },
-      { tokens: [p('})')] },
-      { tokens: [c('// 模板 ref 需函数桥接,写入 triggerRef.value')] },
-      {
-        tokens: [
-          k('const'),
-          p(' '),
-          f('setTrigger'),
-          p(' = (el: unknown) => {'),
-        ],
-      },
-      {
-        tokens: [
-          p('  triggerRef.value = (el as HTMLButtonElement | null) ?? null'),
-        ],
-      },
-      { tokens: [p('}')] },
-      blank,
-      {
-        tokens: [
-          p('<button :ref='),
-          s('"setTrigger"'),
-          p(' @click='),
-          s('"toggleTheme"'),
-          p('>'),
-        ],
-      },
-      {
-        tokens: [p('  {{ isDark ? '), s("'🌙'"), p(' : '), s("'☀️'"), p(' }}')],
-      },
-      { tokens: [p('</button>')] },
-      {
-        output: true,
-        tokens: [c('// → 自动导入面 = 模块实际声明的值与类型')],
-      },
-    ] satisfies CodeLine[],
-    next: [
-      { tokens: [c("'use client' // app/theme-toggle.tsx")] },
-      {
-        tokens: [
-          k('import'),
-          p(' { '),
-          f('useTheme'),
-          p(' } '),
-          k('from'),
-          s(" 'next-themes'"),
-        ],
-      },
-      {
-        tokens: [
-          k('import'),
-          p(' { '),
-          f('useThemeAnimation'),
-          p(', '),
-          f('ThemeAnimationType'),
-          p(' } '),
-          k('from'),
-          s(" 'theme-switch-animation/react'"),
-        ],
-      },
-      blank,
-      {
-        tokens: [
-          k('const'),
-          p(' { resolvedTheme, setTheme } = '),
-          f('useTheme'),
-          p('()'),
-        ],
-      },
-      {
-        tokens: [
-          k('const'),
-          p(' { ref, toggleTheme, isDark } = '),
-          f('useThemeAnimation'),
-          p('({'),
-        ],
-      },
-      {
-        tokens: [
-          p('  animationType: '),
-          f('ThemeAnimationType'),
-          p('.'),
-          n('CIRCLE'),
-          p(','),
-        ],
-      },
-      {
-        tokens: [p('  isDark: resolvedTheme === '), s("'dark'"), p(',')],
-      },
-      {
-        tokens: [
-          p('  onChange: (next) => '),
-          f('setTheme'),
-          p('(next ? '),
-          s("'dark'"),
-          p(' : '),
-          s("'light'"),
-          p('),'),
-        ],
-      },
-      { tokens: [p('})')] },
-      {
-        output: true,
-        tokens: [c('// → 库等 next-themes 写完 <html> 再截图;300ms 超时直切')],
-      },
-    ] satisfies CodeLine[],
-  },
+  samples: codeSamples,
 }
 
 export const quickPoints = [
