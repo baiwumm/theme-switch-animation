@@ -41,11 +41,3 @@
       3. **iOS Safari 18+**：重复上一步的核对点；圆心跟随点击位置（页面滚到中部再点）；
          横竖屏各收起一次，看边缘有无锯齿/线条（Apple GPU 合成路径与桌面不同）。
 
-## §3 文档站与合规（2026-12-24 审计 P2 派生）
-
-- [ ] **文档站字体分片**：`apps/docs/public/fonts/maple-mono-cn-regular.woff2` 单文件 1.77MB
-      （GB2312 + ASCII + 常用标点，`unicode-range` 却覆盖 U+4E00-9FFF 全区）。许可已随
-      `apps/docs/public/fonts/OFL.txt` 发布；分片/子集化待**先量后改**：用 Lighthouse 或 CDP
-      量首屏 LCP 与 `transferSize`（含 preload 竞争带宽的真实影响），再决定按页面字符集拆成
-      拉丁 + 中文两份还是继续单体。验收口径 = LCP 不退化、无 FOUT 闪烁、`unicode-range`
-      之外仍回退系统字体；**不能只删 `layout.tsx` 的 preload 了事**（审计 P2-04）。
