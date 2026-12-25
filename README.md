@@ -126,7 +126,7 @@ export default defineNuxtConfig({
 })
 ```
 
-`useThemeAnimation`, `ThemeAnimationType`, `SKIP_TRANSITION`, `observeThemeClass` and
+`useThemeAnimation`, `ThemeAnimationType`, `ThemeAnimationDirection`, `SKIP_TRANSITION`, `observeThemeClass` and
 `THEME_STORAGE_KEY` are auto-imported.
 
 ## 🎬 Animation types

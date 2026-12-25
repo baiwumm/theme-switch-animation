@@ -25,7 +25,7 @@
     /** 仅 reverse 已接通的 11 个类型：卡片下方渲染反向三档按钮 */
     initialReverse?: boolean | 'auto'
   }> = [
-    { type: ThemeAnimationType.CIRCLE, label: 'CIRCLE', hint: '圆形扩散 · 圆心 = 点击位置', initialReverse: false },
+    { type: ThemeAnimationType.CIRCLE, label: 'CIRCLE', hint: '圆形扩散 · 圆心 = 触发元素中心', initialReverse: false },
     { type: ThemeAnimationType.CIRCLE_BLUR, label: 'CIRCLE_BLUR', hint: '圆形模糊扩散 · 边缘高斯模糊，reverse 收拢', initialReverse: false },
     { type: ThemeAnimationType.SQUARE, label: 'SQUARE', hint: '正方形扩散 · reverse 方洞收拢', initialReverse: false },
     { type: ThemeAnimationType.DIAMOND, label: 'DIAMOND', hint: '菱形扩散 · reverse 菱形洞收拢', initialReverse: false },

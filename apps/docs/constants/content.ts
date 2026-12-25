@@ -158,6 +158,21 @@ export const codePanel = {
       { tokens: [c('// 模板 ref 需函数桥接,写入 triggerRef.value')] },
       {
         tokens: [
+          k('const'),
+          p(' '),
+          f('setTrigger'),
+          p(' = (el: unknown) => {'),
+        ],
+      },
+      {
+        tokens: [
+          p('  triggerRef.value = (el as HTMLButtonElement | null) ?? null'),
+        ],
+      },
+      { tokens: [p('}')] },
+      blank,
+      {
+        tokens: [
           p('<button :ref='),
           s('"setTrigger"'),
           p(' @click='),
@@ -241,6 +256,21 @@ export const codePanel = {
         ],
       },
       { tokens: [p('})')] },
+      { tokens: [c('// 模板 ref 需函数桥接,写入 triggerRef.value')] },
+      {
+        tokens: [
+          k('const'),
+          p(' '),
+          f('setTrigger'),
+          p(' = (el: unknown) => {'),
+        ],
+      },
+      {
+        tokens: [
+          p('  triggerRef.value = (el as HTMLButtonElement | null) ?? null'),
+        ],
+      },
+      { tokens: [p('}')] },
       blank,
       {
         tokens: [

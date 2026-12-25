@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.32（P2-2 设计稿，未发版；见 §10 修订记录） |
+| 版本 | v1.33（审计修复完成度复核与文档校准，未发版；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
@@ -368,7 +368,7 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
     - **单测**：`createThemeAnimation.test.ts`（43 例）覆盖 Vue 版的 15 个用例（初始恢复 / 降级 / 转场时序 / 15 类型 keyframes / 连点 / 可配置 / 多实例 / 受控 / 契约不完整告警 / `finished`）+ `ssr.test.ts`（2 例）；TS strict 通过。
     - **受控模式**：`isDark` 同时支持布尔（懒读 options）与 `Readable<boolean>` store；`onChange` 与 DOM 同步协议复用 core 的 `waitForThemeSync`。
 13. **changeset 完整性（v1.30，P1-01）**：PR 含用户可见改动（触碰 npm 产物：`packages/**`、根 `package.json`、`README.md`、`tsup.config.ts` 等）时，`.changeset/` 必须有待消费条目；只改文档 / CI / 试验场 / 验证脚本 / 工程配置时自动跳过。发版 PR（`changeset version` 已消费条目）与仅依赖升级的 PR 用 `changeset:skip` 标签豁免，理由写进 PR 描述。门禁脚本先判「可见改动 vs 条目数」，再跑 `changeset status` 校验条目可解析——`changeset status` 在零条目时也 exit 0，不能单独当门禁。
-14. **真实浏览器证据进 CI（v1.30，P1-03）**：`ci.yml` 的 `browser-evidence` job 在 Chromium 上跑 `pnpm verify:blur-coverage` 与 `pnpm verify:cross-tab`——前者要求 15 个视口 / 模糊组合在 t=1 与结算后的整屏 `minAlpha === 1` 且四角 24×24 区块残留为 0；后者要求两个独立 Page 的 storage 同步 8 条检查全过（含 `removeItem` / 非法值 / `clear()` 不改主题、无回环）。判定层（`scripts/lib/frame-metrics.mjs`、`evidence-judge.mjs`、`cross-tab-scenario.mjs`）由 `scripts/**/*.test.mjs` 单测覆盖，CI 只负责真实引擎；Playwright 固定 1.63.0 装在 runner 临时目录。
+14. **真实浏览器证据进 CI（v1.30，P2-01）**：`ci.yml` 的 `browser-evidence` job 在 Chromium 上跑 `pnpm verify:blur-coverage` 与 `pnpm verify:cross-tab`——前者要求 15 个视口 / 模糊组合在 t=1 与结算后的整屏 `minAlpha === 1` 且四角 24×24 区块残留为 0；后者要求两个独立 Page 的 storage 同步 8 条检查全过（含 `removeItem` / 非法值 / `clear()` 不改主题、无回环）。判定层（`scripts/lib/frame-metrics.mjs`、`evidence-judge.mjs`、`cross-tab-scenario.mjs`）由 `scripts/**/*.test.mjs` 单测覆盖，CI 只负责真实引擎；Playwright 固定 1.63.0 装在 runner 临时目录。
 15. **运行时边界（v1.30，P1-04）**：`domUpdate` 抛错时 `finished` reject 用户异常（浏览器掩盖成 `AbortError` 也一样）；`startViewTransition` 同步抛错时 `runThemeTransition` 不抛同步异常，`domUpdate` 二次失败用 `AggregateError.errors === [引擎错误, domUpdate 错误]`；`duration` 传 2^31 量级时 CSS 变量与清理定时器都截断到 60000ms；`darkClassName` 传含空白 / 空串回落 `dark`，且适配层挂载后改 `darkClassName` 仍按旧 token 切换（React / Vue / Svelte 各有回归测试）；`pnpm build` 的 `dist/index.d.ts` 能看到 `RunThemeTransitionParams` / `RunThemeTransitionResult` / `WaitForThemeSyncOptions`。
 16. **CSP nonce（v1.31，P2-03）**：页面里存在 `script[nonce]` / `style[nonce]` 时，转场注入的 `<style>` 带同一 `nonce`；没有凭据时不写空 `nonce` 属性；`resolveStyleNonce` 对空串返回 `undefined`。CI 所有 `uses:` 固定到 40 位 commit SHA（`actions/checkout` / `setup-node` / `pnpm/action-setup` / `upload-artifact`），`release.yml` 的 npm 固定为精确版本而非 `^`。
 17. **受控属性暗→亮真实浏览器证据（v1.31，P2-01）**：`ci.yml` 的 `browser-evidence` job 追加 `node scripts/verify-controlled-attribute.mjs`——真实 Chromium 里外部系统只写 `data-theme`（不挂 `dark` class），分三条路径：120ms 后异步写 `light` → 属性真正到位前不得判同步，到位后转场真实播放（`animated=true`、`skipTransition` 0 次、出现 `::view-transition` 动画）；永不写 → 300ms 超时 `synced=false` 并真正跳过（`skipTransition` 被调用、无伪元素动画残留、属性保持 `dark`）；`onChange` 内同步写 → 立即判同步、不白等超时。全程库不改 `class` / `localStorage`。判定层 `scripts/lib/controlled-attribute-scenario.mjs` 由 `scripts/**/*.test.mjs` 单测覆盖（15 例），真实浏览器脚本为 `scripts/verify-controlled-attribute.mjs`（9 条断言）。
@@ -376,6 +376,14 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 18. **最低支持版本矩阵与真实浏览器复验（v1.31，P2-02）**：新增 `scripts/verify-minimum-versions.mjs`，用 `npm pack` 产出的真实 tarball 在 gitignored `scripts/.verify-evidence/compat-*` 建四个最小工程，实际安装各框架声明的下界而非最新版——React 18.0.0（配 `react-dom` 18.0.0）、Vue 3.0.0、Svelte 4.0.0、`@nuxt/kit` / `@nuxt/schema` 3.0.0——挂载后断言初始标签与 `<html>` class 一致、点击翻转、`localStorage` 持久化、标签跟随状态。Nuxt 只验模块加载、`defineNuxtModule` 归一化入口与 `getMeta` 的 `name` / `configKey`，**不宣称覆盖完整 kit 构建/类型自动导入链路**。矩阵抓到并修复了真实缺陷：`packages/nuxt/src/index.ts` 原先静态具名导入 kit 3.5.4 才导出的 `addTypeTemplate`，让声明的 3.0.0–3.5.3 在 ESM 链接阶段即崩；改为命名空间访问 + 运行时守卫，早期 3.x 仍可加载并保留 `defineNuxtModule` / `meta`，仅跳过全局类型补充（开发态提示升级）。CI 复用既有的 Node 22 / 24 双矩阵 `ci` job，在 `Verify package` 后运行该脚本并上传 `compat-minimum-node-<node>` 证据 artifact，不另起单节点 job。**本机实测**：根门禁全绿，四目标实装全部通过；WebKit 26.6、Chromium:chrome 159.0.8154.113、Chromium:msedge 159.0.4402.78 各 15 种类型全部推进并结算 ok、报错 0 条；Firefox 155.0 走录像取证全类型通过（两个方向的合成器都在动画期间绘制蒙版中间态，且档位单调推进）。CI 的 Node 22 / 24 两 job 全绿；证据日志留在 gitignored `scripts/.verify-evidence/`。
 
 ## 10. 修订记录
+
+### v1.33（未发版，2026-12-25 审计修复完成度复核与文档校准）
+
+1. **2026-12-22 审计修复完成度复核**：按修复计划逐项核对当前 `main`：P0-01～P0-04（CIRCLE_BLUR 末帧覆盖、受控属性暗→亮、跨标签同步、Svelte 受控状态与动态订阅）、P1-01（changeset 门禁）、P1-02（活文档 / README / roadmap 主体漂移）、P1-04（运行时边界与三个公开类型）、P2-01～P2-04（浏览器证据、最低版本矩阵、CSP / 供应链、文档站复制按钮 / OFL / 字体子集化）均已完成；P2-05 的 Vite / Vue 工具链四项已完成，Svelte 5.61.1→5.63.0 按 v1.31 决策暂缓、迁移另立项；P2-2 按 §6 设计候选只产出设计稿（v1.32），仍未立项、未新增动画类型；P2-02 的 OS 缩放与 Safari / iOS 真机仍按计划留在 `docs/next-steps.md` §2 等待外部反馈，不计入已完成。**P1-03 示例修复此前漏项**：`docs/README.zh-CN.md` 仍保留 `toggleTheme(); await finished` 旧闭包示例与不存在的 `useNextThemes()`，文档站 Vue / Nuxt 示例仍引用未定义的 `setTrigger`，且示例未抽成可编译 fixture、未纳入 typecheck；本轮已修正文档示例文字与文案，仍余示例编译门禁一项，登记在 `docs/next-steps.md` §1。另：v1.29 第 5 条与 §9 第 14 条曾把「证据脚本判定层 + CI 真实浏览器验收」标为 P1-03，实为修复计划 P2-01；历史修订条目按只增不改保留，以本条为准。
+
+2. **本次文档漂移修正（2026-12-25）**：`docs/README.zh-CN.md` React 快速开始改为直接点击示例并说明 `finished` 需在重渲染后读取；受控示例 `useNextThemes()` 改为 `useTheme()`；中英 README 的 Nuxt 自动导入清单补 `ThemeAnimationDirection`；`apps/docs/constants/content.ts` 的 Vue / Nuxt 示例补齐 `setTrigger` 桥接函数；`docs/next-steps.md` Safari 清单与文档站画廊 / 五个 playground 的「点击位置」改为「触发元素中心（未绑定时为 viewport）」。未改写 `docs/archive/` 与历史审计报告。
+
+3. **P2-04 线上部署复验（2026-12-25）**：合并 PR #42 后 `deploy-docs.yml` run `51714454755` 成功镜像 `docs-release`；线上确认新 CSS、`font-display: optional`、无字体 preload、字体 110,380 bytes；真实 Chrome 缓存命中时 `Maple Mono CN` 覆盖拉丁与范围内中文，范围外 `丁`（U+4E01）→ Microsoft YaHei、`𠀀`（U+20000）→ SimSun-ExtB；无缓存首访因 optional 块期回退系统字体（与 v1.31 第 6 条记录一致）。v1.31 第 6 条中「未覆盖真实 EdgeOne」的边界已补上线上实测。
 
 ### v1.32（未发版，2026-12-25 P2-2 设计稿）
 
@@ -701,4 +709,4 @@ Svelte 框架接入并随 0.8.0 发版（分支 `feat/svelte-adapter` 合并为 
 
 ---
 
-**当前状态（2026-12-25）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.32。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿与 9 项推荐口径待立项决策见 `docs/logo-mask-design.md`、真机缩放与 Safari/iOS 反馈排查见 `docs/next-steps.md` §2）。
+**当前状态（2026-12-25）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.33。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿与 9 项推荐口径待立项决策见 `docs/logo-mask-design.md`；审计 P1-03 示例编译门禁收尾见 `docs/next-steps.md` §1；P2-05 Svelte 5.63 迁移暂缓另立项；真机缩放与 Safari/iOS 反馈排查见 `docs/next-steps.md` §2）。
