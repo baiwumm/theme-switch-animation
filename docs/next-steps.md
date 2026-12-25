@@ -4,19 +4,6 @@
 > 台账）已随 docs 精简移出工作树，随时可查 git 历史：`git log --all -- docs/next-steps.md`。
 > 引擎矩阵环境（PW_DIR / FF_WORK_DIR）的固定路径见 AGENTS.md「引擎矩阵」小节。
 
-## §1 扩展执行清单（2026-09-28 排定，按优先级从上往下做）
-
-> 条目编号沿用 `docs/animation-roadmap.md` §3（构造、历史判定与待验点都在那边，这里只装执行顺序与验收线）。
-> 总原则：每项先 core + 画廊拿结论（roadmap §5），门面同步攒批押后（§6）；每项落地时同步 `requirements.md`
-> 的 spec 与 §10 修订记录。单项验收 = 门禁四件套 + `pnpm verify:package` + `pnpm test:acceptance` +
-> 引擎矩阵（WebKit + Firefox 录像取证）。
-
-- [ ] **P2-2 LOGO_MASK 启动期：先出消毒规则设计稿，讨论过再立项**（解冻项；本项不排代码）
-      产出 `docs/logo-mask-design.md`（活文档，命名先例同 `reverse-option-design.md`）：
-      白名单只收 `<path d>` / `<polygon points>` / `viewBox`、拒绝其余一切 + 专项单测清单；
-      内切半径取 `getBBox` 实测（库本来就跑 DOM 测量）、外接方框兜底。
-      XSS 面与附带问题的底稿见 roadmap §3 P2-2。
-
 ## §2 外部输入触发的排查项（≠ 已验，等使用者反馈）
 
 - [ ] **（等使用者反馈再排查，≠ 已验）系统缩放 125% / 150% 真机肉眼观感**：已覆盖的是 forced
