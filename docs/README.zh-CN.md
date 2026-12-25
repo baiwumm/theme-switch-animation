@@ -101,6 +101,9 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 
 ### 🧡 Svelte 4+ / SvelteKit
 
+Svelte 5.29+ 推荐写法（`fromAction` + `{@attach}` attachment，无弃用告警）：
+
+<!-- svelte-doc-sample: 5 -->
 ```svelte
 <script lang="ts">
   import { fromAction } from 'svelte/attachments'
@@ -108,18 +111,37 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 
   const { trigger, toggleTheme, isDark } = createThemeAnimation<HTMLButtonElement>({
     animationType: ThemeAnimationType.CIRCLE,
-    duration: 750,
     reverse: 'auto',
   })
 
   const attachTrigger = fromAction(trigger)
 </script>
 
-<button {@attach attachTrigger} onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
+<button {@attach attachTrigger} onclick={toggleTheme}>
+  {$isDark ? '🌙' : '☀️'}
+</button>
 ```
 
-- Svelte 5.29+ 推荐 `{@attach fromAction(trigger)}`（`fromAction` 来自 `svelte/attachments`，`onclick={toggleTheme}`）；Svelte 4 仍用 `use:trigger`（`on:click={toggleTheme}`）——`trigger` 的 action 形态保持兼容，卸载时自动清空触发元素引用。
-- `isDark` / `finished` 是 `Readable` store（模板里 `$isDark` / `$finished` 自动订阅）。
+Svelte 4（及无 `svelte/attachments` 的 Svelte 5.0–5.28）写法（标准 action 指令 + 事件指令）：
+
+<!-- svelte-doc-sample: 4 -->
+```svelte
+<script lang="ts">
+  import { ThemeAnimationType, createThemeAnimation } from 'theme-switch-animation/svelte'
+
+  const { trigger, toggleTheme, isDark } = createThemeAnimation({
+    animationType: ThemeAnimationType.CIRCLE,
+    reverse: 'auto',
+  })
+</script>
+
+<button use:trigger on:click={toggleTheme}>
+  {$isDark ? '🌙' : '☀️'}
+</button>
+```
+
+- 不要把两代语法混在一行：`use:trigger` 配 `onclick` 在 Svelte 4 下于 `<script lang="ts">` 中报 `TS2322` 类型错，运行时也会把点击处理器编译成不执行闭包的字符串 HTML 属性（纯 `<script>` 不做严格类型检查，`svelte-check` 同样不拦，因此 Svelte 4 必须配 `on:click`）。Svelte 入口导出的是 `createThemeAnimation`（不是 `useThemeAnimation`）；`trigger` 卸载时自动清空触发元素引用。
+- `isDark` / `finished` 是 `Readable` store（模板里 `$isDark` / `$finished` 自动订阅）；`finished` 除转场被跳过（AbortError）外错误会 reject，库内已挂静默 catch 防 `unhandledrejection` 噪音，显式 `await $finished` 需自行处理 rejection。
 - 受控模式下 `isDark` 可传布尔或 `Readable<boolean>` store；两种形态下返回值 `$isDark` **都由外部源派生**：点击只调用 `onChange`，不乐观改写 `$isDark`——`onChange` 空操作或抛错时按钮文案保持外部真值。外部独立修改布尔字段（可变 options / `$props()` / getter 对象）、动态换绑 store（boolean→store、store→新 store、store→boolean）以及受控↔非受控切换都会重建订阅且不泄漏旧订阅；卸载时自动清理全部订阅、轮询与字段包装。
 - 转场路线：`startViewTransition` 回调内 `await tick()`，截图前 Svelte DOM 已更新；SSR 下 `onMount` 为 no-op，可在 SvelteKit SSR 中安全执行。
 
@@ -132,7 +154,7 @@ export default defineNuxtConfig({
 })
 ```
 
-`useThemeAnimation` / `ThemeAnimationType` / `ThemeAnimationDirection` / `SKIP_TRANSITION` / `observeThemeClass` / `THEME_STORAGE_KEY` 全部自动导入，无需 import。
+`useThemeAnimation` / `ThemeAnimationType` / `ThemeAnimationDirection` / `SKIP_TRANSITION` / `observeThemeClass` / `THEME_STORAGE_KEY` 六个值全部自动导入，无需 import。同时模块注入全局类型 `ThemeAnimationType` / `ThemeAnimationDirection` / `ThemeAnimationCellShape`（无需 `import type`，`@nuxt/kit >=3` 全区间有效；kit 3.0.0–3.5.3 无 `addTypeTemplate` 时经模块内 `addTemplate` + `prepare:types` 兼容注册）。
 
 ## 🎬 动画类型
 
@@ -159,7 +181,7 @@ export default defineNuxtConfig({
 | --- | --- | --- |
 | `animationType` | `ThemeAnimationType` | 取上方「🎬 动画类型」表之一，默认 `CIRCLE` |
 | `duration` | `number` | 动画时长 ms，默认 750，合法范围 `[0, 60000]`——超出上限截断到 60000（`setTimeout` 的延迟是 32 位整数，不封顶会让清理定时器提前触发） |
-| `easing` | `string` | 任意合法 CSS timing-function，默认 `ease-in-out` |
+| `easing` | `string` | CSS timing-function，默认 `ease-in-out`（含 `linear()` 等合法值；非法值静默回落 `ease-in-out`）。合法性依赖浏览器 `CSS.supports` 校验：**服务端生成蒙版 CSS 时（SSR / Node 无 `CSS.supports`）自定义值也会回落 `ease-in-out`**，而浏览器端转场使用你配置的自定义值，前后缓动会不一致 |
 | `blurAmount` | `number` | 模糊蒙版强度系数，默认 2，必须为正有限数。仅 `CIRCLE_BLUR` 生效，非法值静默回落默认。**末帧覆盖优先于模糊观感**：终尺寸按触发点到视口最远角距离加 3σ 模糊余量计算（常规下限 `min(4×(长边+200), 8000)`，尺寸预算上限 16384px）；若角触发或超大视口导致所需尺寸超过上限，会先降低有效模糊强度；只有连不模糊纯圆都够不到最远角（对角半径 > 4096px 的极端角落）才突破 16384px 上限——覆盖永远优先。极端模糊（无 3σ 实心核）退化为不模糊圆扩散 |
 | `direction` | `'ltr' \| 'rtl' \| 'ttb' \| 'btt'` | 扫描方向，默认 `ltr`。`BLINDS` / `SCAN` / `QR_GRID` 控扫开方向与锚定；`CURTAIN` 控开合轴（`ltr`/`rtl` 水平、`ttb`/`btt` 垂直——只有两种视觉形态）（可用 `ThemeAnimationDirection` 常量），其余类型忽略，非法值静默回落默认 |
 | `slatWidth` | `number` | 百叶窗叶片宽度 px，范围 `[16, 200]`，默认 72。仅 `BLINDS` 生效，越界静默回落默认 |
@@ -171,7 +193,7 @@ export default defineNuxtConfig({
 | `darkClassName` | `string` | 暗色类名，默认 `dark`（与 next-themes / color-mode 默认一致）。必须是**单个 class token**，含空白或空串静默回落 `dark`（`classList.toggle('a b')` 在浏览器里直接抛错）；适配层在挂载 / 创建时锁定该值，运行中改它需要重新挂载，否则观察器与 toggle 会指向不同 class |
 | `isDark` + `onChange` | — | 同时提供 → 受控模式；都缺省 → 非受控（localStorage key 为 `THEME_STORAGE_KEY` 常量 `theme-switch-animation`，`observeThemeClass` 可带自定义 key）；只提供其一 → 契约不完整（开发环境 console.warn，按非受控工作） |
 
-返回值（React / Vue / Svelte 形态对齐：Vue 的 `isDark` / `finished` 是 Ref，Svelte 的 `trigger` 是 Svelte 4 兼容 action、`isDark` / `finished` 是 `Readable` store）：
+返回值（React / Vue / Svelte 形态对齐：Vue 的 `isDark` / `finished` 是 Ref，Svelte 的 `trigger` 是 `Action`（Svelte 4 挂 `use:trigger`，Svelte 5.29+ 经 `fromAction` 转 attachment）、`isDark` / `finished` 是 `Readable` store）：
 
 | 字段 | 说明 |
 | --- | --- |

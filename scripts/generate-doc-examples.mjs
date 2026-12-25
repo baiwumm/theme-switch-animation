@@ -18,6 +18,9 @@ const SAMPLE_FILES = {
   react: ['playgrounds/react/src/examples/quick-start.tsx'],
   vue: ['playgrounds/vue/src/examples/quick-start.vue'],
   svelte: ['playgrounds/svelte/src/examples/quick-start.svelte'],
+  // Svelte 4 用独立 fixture（放在 tsconfig src/** 之外，避免 Svelte 5 的 use:/on: 弃用警告污染 playground 0 警告基线），
+  // 在 verify-minimum-versions.mjs 的真实 Svelte 4.0.0 工程里跑 compiler + svelte-check 类型检查。
+  svelte4: ['playgrounds/svelte/examples-svelte4/quick-start.svelte'],
   nuxt: [
     'playgrounds/nuxt/examples/nuxt-config.ts',
     'playgrounds/nuxt/examples/quick-start.vue',
@@ -29,7 +32,8 @@ const SAMPLE_FILES = {
 const OUTPUT_COMMENTS = {
   react: '// → 点击触发 750ms 蒙版揭幕；finished 在重渲染后兑现',
   vue: '// → 转场回调内 await nextTick()，DOM 更新后才截图',
-  svelte: '// → trigger 是 action；isDark 是 Readable store',
+  svelte: '// → Svelte 5.29+：fromAction 转 attachment；isDark 是 store',
+  svelte4: '// → Svelte 4：use:trigger + on:click 指令；$isDark 订阅 store',
   nuxt: '// → 自动导入面 = 模块实际声明的值与类型',
   next: '// → 库等 next-themes 写完 <html> 再截图；300ms 超时直切',
 }
@@ -172,7 +176,7 @@ function generate() {
     '  output?: boolean',
     '}',
     '',
-    "export type CodeFramework = 'react' | 'vue' | 'svelte' | 'nuxt' | 'next'",
+    "export type CodeFramework = 'react' | 'vue' | 'svelte' | 'svelte4' | 'nuxt' | 'next'",
     '',
     'export const codeSamples: Record<CodeFramework, CodeLine[]> = {',
   ]

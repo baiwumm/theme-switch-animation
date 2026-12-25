@@ -58,7 +58,8 @@ export const codePanel = {
   tabs: [
     { id: 'react', label: 'React' },
     { id: 'vue', label: 'Vue' },
-    { id: 'svelte', label: 'Svelte' },
+    { id: 'svelte', label: 'Svelte 5.29+' },
+    { id: 'svelte4', label: 'Svelte 4' },
     { id: 'nuxt', label: 'Nuxt' },
     { id: 'next', label: 'Next.js' },
   ] satisfies { id: CodeFramework; label: string }[],

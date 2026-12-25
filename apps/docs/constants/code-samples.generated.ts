@@ -11,7 +11,7 @@ export type CodeLine = {
   output?: boolean
 }
 
-export type CodeFramework = 'react' | 'vue' | 'svelte' | 'nuxt' | 'next'
+export type CodeFramework = 'react' | 'vue' | 'svelte' | 'svelte4' | 'nuxt' | 'next'
 
 export const codeSamples: Record<CodeFramework, CodeLine[]> = {
   react: [
@@ -259,7 +259,72 @@ export const codeSamples: Record<CodeFramework, CodeLine[]> = {
     {
       output: true,
       tokens: [
-            { text: "// → trigger 是 action；isDark 是 Readable store", t: "com" },
+            { text: "// → Svelte 5.29+：fromAction 转 attachment；isDark 是 store", t: "com" },
+          ],
+    },
+  ],
+  svelte4: [
+    { tokens: [
+            { text: "<script lang=", t: "pln" },
+            { text: "\"ts\"", t: "str" },
+            { text: ">", t: "pln" },
+          ] },
+    { tokens: [
+            { text: "  ", t: "pln" },
+            { text: "import", t: "kw" },
+            { text: " { ", t: "pln" },
+            { text: "ThemeAnimationType", t: "fn" },
+            { text: ", ", t: "pln" },
+            { text: "createThemeAnimation", t: "fn" },
+            { text: " } ", t: "pln" },
+            { text: "from", t: "kw" },
+            { text: " ", t: "pln" },
+            { text: "'theme-switch-animation/svelte'", t: "str" },
+          ] },
+    { tokens: [] },
+    { tokens: [
+            { text: "  ", t: "pln" },
+            { text: "const", t: "kw" },
+            { text: " { trigger, toggleTheme, isDark } = ", t: "pln" },
+            { text: "createThemeAnimation", t: "fn" },
+            { text: "({", t: "pln" },
+          ] },
+    { tokens: [
+            { text: "    animationType: ", t: "pln" },
+            { text: "ThemeAnimationType", t: "fn" },
+            { text: ".", t: "pln" },
+            { text: "CIRCLE", t: "fn" },
+            { text: ",", t: "pln" },
+          ] },
+    { tokens: [
+            { text: "    reverse: ", t: "pln" },
+            { text: "'auto'", t: "str" },
+            { text: ",", t: "pln" },
+          ] },
+    { tokens: [
+            { text: "  })", t: "pln" },
+          ] },
+    { tokens: [
+            { text: "</script>", t: "pln" },
+          ] },
+    { tokens: [] },
+    { tokens: [
+            { text: "<button use:trigger on:click={toggleTheme}>", t: "pln" },
+          ] },
+    { tokens: [
+            { text: "  {$isDark ? ", t: "pln" },
+            { text: "'🌙'", t: "str" },
+            { text: " : ", t: "pln" },
+            { text: "'☀️'", t: "str" },
+            { text: "}", t: "pln" },
+          ] },
+    { tokens: [
+            { text: "</button>", t: "pln" },
+          ] },
+    {
+      output: true,
+      tokens: [
+            { text: "// → Svelte 4：use:trigger + on:click 指令；$isDark 订阅 store", t: "com" },
           ],
     },
   ],
