@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.31（P2 审计修复，未发版；见 §10 修订记录） |
+| 版本 | v1.32（P2-2 设计稿，未发版；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
@@ -56,7 +56,7 @@ theme-switch-animation/                  # 仓库名 = 包名
 │               └── index.ts            # 从 core/vue 重新导出，供自动导入扫描
 ├── playgrounds/                        # react / vue / svelte / next（next-themes）/ nuxt（color-mode）
 ├── apps/docs/                          # 文档站（Next.js 静态导出；main 命中 apps/docs/**、packages/** 或根构建配置时由 deploy-docs.yml 强推 docs-release，EdgeOne 仅此时构建发布）
-├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计 / README 双语 + archive/）
+├── docs/                               # 项目活文档（requirements / next-steps / roadmap / reverse 设计 / logo-mask 设计 / README 双语 + archive/）
 ├── package.json                        # 根包 = 发布包 theme-switch-animation
 └── tsup.config.ts / vitest / changesets / CI
 ```
@@ -377,6 +377,10 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ## 10. 修订记录
 
+### v1.32（未发版，2026-12-25 P2-2 设计稿）
+
+1. **P2-2 LOGO_MASK 消毒规则设计稿（启动期，未立项）**：新增 `docs/logo-mask-design.md`（草案，待维护者讨论后再决定是否立项）。要点：输入白名单只收 `<path d>` / `<polygon points>` / `viewBox`，其余元素、属性、节点类型与实体一律整体拒绝（fail-closed）；自建最小白名单文法解析器，不做 DOM/HTML 解析，值逐 token 校验后由固定模板重新合成并 `encodeURIComponent` 进 data URI；内切半径取 `getBBox` 实测紧包围盒（`q = min(w,h)/max(w,h)`，`endSize = ceil(2 × 1.05 × maxRadius / q)`），测量不可用时退化到外接方框实心蒙版兜底；§6 列出专项单测清单，§8 列出待讨论决策。**本轮只写设计稿并提交讨论：不改 `ThemeAnimationType`（仍 15 种）、不改 core、不改历史审计报告、不记 changeset**（纯 `docs/` 改动不进 npm tarball）。`docs/next-steps.md` §1 的 P2-2 启动期待办按「完成即删」关闭，`docs/animation-roadmap.md` §3 P2-2 状态改为「设计草案已出、待讨论」；后续是否解冻与实现另按 requirements §10 立项。本地验证：docs lint / typecheck / build、根 typecheck / test（425 例）通过；PR CI 结果见对应 PR。
+
 ### v1.31（未发版，2026-12-24 审计修复分支 P2）
 
 > 承接 v1.30：P2 按修复计划 §3 分批推进。
@@ -693,4 +697,4 @@ Svelte 框架接入并随 0.8.0 发版（分支 `feat/svelte-adapter` 合并为 
 
 ---
 
-**当前状态（2026-12-24）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.30。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论、真机缩放与 Safari/iOS 反馈排查）见 `docs/next-steps.md`。
+**当前状态（2026-12-25）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.32。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；剩余事项（P2-2 LOGO_MASK 设计稿讨论见 `docs/logo-mask-design.md`、真机缩放与 Safari/iOS 反馈排查见 `docs/next-steps.md` §2）。
