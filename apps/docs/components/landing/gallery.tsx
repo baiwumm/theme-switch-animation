@@ -221,7 +221,7 @@ const ANIMATION_TYPES: Array<{
   {
     type: ThemeAnimationType.CIRCLE,
     label: 'CIRCLE',
-    hint: '圆形扩散 · 圆心 = 点击位置',
+    hint: '圆形扩散 · 圆心 = 触发元素中心',
     initialReverse: false,
     Icon: IcoCircle,
   },

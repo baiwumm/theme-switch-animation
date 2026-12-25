@@ -50,45 +50,29 @@ pnpm add theme-switch-animation
 ### ⚛️ React / Next.js（App Router 组件加 `'use client'`）
 
 ```tsx
-import { useState } from 'react'
-import { useThemeAnimation, ThemeAnimationType } from 'theme-switch-animation/react'
+import { ThemeAnimationType, useThemeAnimation } from 'theme-switch-animation/react'
 
 function ThemeButton() {
   // 非受控：库管理 localStorage + <html> class；多实例、跨标签页自动同步
-  const { ref, toggleTheme, isDark, finished } = useThemeAnimation({
+  const { ref, toggleTheme, isDark } = useThemeAnimation({
     animationType: ThemeAnimationType.CIRCLE,
     duration: 750,
     easing: 'ease-in-out',
   })
-  const [animating, setAnimating] = useState(false)
   return (
-    <button
-      ref={ref}
-      disabled={animating}
-      onClick={async () => {
-        setAnimating(true)
-        toggleTheme()
-        try {
-          await finished // 动画期间禁用；降级时立即结算
-        } catch {
-          // 按需上报或展示错误
-        } finally {
-          setAnimating(false)
-        }
-      }}
-    >
+    <button ref={ref} onClick={toggleTheme}>
       {isDark ? '🌙' : '☀️'}
     </button>
   )
 }
 ```
 
-`finished` 是最近一次切换动画的结束 Promise（点击触发的那次渲染更新后读取到最新值）。除转场被跳过（`AbortError`）外，错误会令 `finished` reject；库内已挂静默 catch 避免全局 `unhandledrejection` 噪音，显式 `await` 仍需自行捕获。回调里 `domUpdate` 抛出的异常**优先于**浏览器掩盖出来的 `AbortError`——`finished` reject 的是你自己的错误；`startViewTransition` 同步抛错时函数不抛，而是返回 `{ animated: false, finished }`，此时 `domUpdate` 也失败则用 `AggregateError` 同时带上两个原因。
+`finished` 是最近一次切换动画的结束 Promise。点击触发重渲染后，hook 会返回新一轮的 `finished`，因此应在重渲染后读取（例如在 `useEffect` 或后续事件里），不要在触发点击的同一次 render 闭包里直接 `await` 旧值。除转场被跳过（`AbortError`）外，错误会令 `finished` reject；库内已挂静默 catch 避免全局 `unhandledrejection` 噪音，显式 `await` 仍需自行捕获。回调里 `domUpdate` 抛出的异常**优先于**浏览器掩盖出来的 `AbortError`——`finished` reject 的是你自己的错误；`startViewTransition` 同步抛错时函数不抛，而是返回 `{ animated: false, finished }`，此时 `domUpdate` 也失败则用 `AggregateError` 同时带上两个原因。
 
 受控模式（接入 `next-themes` 等）：同时提供 `isDark` + `onChange`，库不碰 localStorage、不改 class——在转场回调内调用 `onChange(next)` 并等待外部系统真实写入 DOM（`class` 与 `data-theme` / `data-color-mode` / `data-mode` 无冲突地到达目标；纯 `data-theme` 暗→亮会等到属性写成 `light` 而不是因缺 `dark` class 提前放行；300ms 超时兜底，超时则跳过动画直切）后截图：
 
 ```tsx
-const { resolvedTheme, setTheme } = useNextThemes()
+const { resolvedTheme, setTheme } = useTheme() // next-themes
 const { ref, toggleTheme } = useThemeAnimation({
   isDark: resolvedTheme === 'dark',
   onChange: (next) => setTheme(next ? 'dark' : 'light'),
@@ -145,7 +129,7 @@ export default defineNuxtConfig({
 })
 ```
 
-`useThemeAnimation` / `ThemeAnimationType` / `SKIP_TRANSITION` / `observeThemeClass` / `THEME_STORAGE_KEY` 全部自动导入，无需 import。
+`useThemeAnimation` / `ThemeAnimationType` / `ThemeAnimationDirection` / `SKIP_TRANSITION` / `observeThemeClass` / `THEME_STORAGE_KEY` 全部自动导入，无需 import。
 
 ## 🎬 动画类型
 
