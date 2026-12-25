@@ -41,7 +41,7 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 | 跨标签页同步验收 | `PW_DIR=<pw> pnpm verify:cross-tab -- --engine=chromium`（同一浏览器上下文两个独立 Page，证据落 `scripts/.verify-evidence/`；判定层单测随 `pnpm test` 跑） |
 | 受控模式纯 data-theme 暗→亮验收 | `PW_DIR=<pw> node scripts/verify-controlled-attribute.mjs --engine=chromium`（外部系统只写 `data-theme`、不挂 dark class；分别验证 120ms 异步写 / onChange 内同步写 / 永不写超时跳过，证据落 `scripts/.verify-evidence/`；判定层单测随 `pnpm test` 跑；CI browser-evidence job 已跑） |
 | 最低支持版本矩阵（P2-02） | `node scripts/verify-minimum-versions.mjs`（先 `pnpm build`；用 `npm pack` 的真实 tarball 分别实装 React 18.0.0 / Vue 3.0.0 / Svelte 4.0.0 / `@nuxt/kit` 3.0.0 最小工程并运行；证据落 gitignored `scripts/.verify-evidence/compat-minimum.json`；`--only=react18,vue3,svelte4,nuxt3` 单选、`--keep-tmp` 留现场；CI `ci` 的 Node 22 / 24 双矩阵自动跑并上传 `compat-minimum-node-<node>`。Svelte 4 项额外用真实 `svelte-check` 与 `svelte/compiler` 对 Svelte 4 文档 fixture 做正反断言；Nuxt 3 项调真实模块 `setup` 并断言模板 / `prepare:types` / Vite `globalTypeFiles` 注册后用项目内 `tsc` 跑正反断言，不跑完整 `nuxt prepare`） |
-| 文档站字体子集重裁 / 覆盖校验 | `pnpm font:subset`（先构建文档站产出最新 `apps/docs/out`，从 git 基线 blob 重裁汉字并同步 `unicode-range` 与统计注释）/ `pnpm verify:font-subset`（校验 `out` 用到的汉字在 woff2 `cmap` 与 `unicode-range` 内、两者集合双向相等且注释统计一致；`apps/docs` 的 `build` 末尾自动执行，CI 与 EdgeOne 部署同源拦截） |
+| 文档站字体子集重裁 / 覆盖校验 | `pnpm font:subset`（先构建文档站产出最新 `apps/docs/out`，从 git 基线 blob 重裁汉字，输出内容哈希文件名 `maple-mono-cn-regular.<sha256前12位>.woff2`、同步 `globals.css` 的 `src`/`unicode-range`/统计注释，并自动清理 `public/fonts` 下旧哈希或未哈希旧文件、保留 `OFL.txt` 等其他文件）/ `pnpm verify:font-subset`（默认从 CSS `src` url 反推字体文件，校验文件名哈希 == 实际字体 SHA-256 前 12 位、`out` 汉字在 `cmap` 与 `unicode-range` 内、两者集合双向相等、注释统计一致，并核 `out/fonts` 字体字节一致、无旧哈希/未哈希残留且 `out` 构建 CSS 引用该哈希 URL；`apps/docs` 的 `build` 末尾自动执行，CI 与 EdgeOne 部署同源拦截） |
 | 发版 | `pnpm changeset` → `pnpm changeset version` → commit → 经 PR 合进 main → 推 `v*` tag |
 
 ### 文档站部署（腾讯云 EdgeOne）
@@ -79,9 +79,12 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
   npm Trusted Publishing（OIDC 免密，仓库无任何 secret），**无 GitHub Environment、无人工审批**。
 - workflow 取 **tag 指向 commit** 里的那份文件——`release.yml` 的改动必须**先进 main 再打 tag**，
   否则 tag 跑的还是旧版。
-- **main 已开分支保护**（2026-11-23）：必须走 PR、必过 CI 双矩阵 + CodeQL、禁止 force push 与删除；
+- **main 已开分支保护**（2026-11-23 开启，2026-12-25 必需检查扩为 5 项）：必须走 PR、必过 5 项状态检查——
+  `lint / typecheck / test / build (node 22)`、`lint / typecheck / test / build (node 24)`、`CodeQL`、
+  `changeset coverage`、`browser evidence (chromium)`（`checks` 绑定 GitHub App：GitHub Actions `app_id=15368`、
+  CodeQL `app_id=57789`；`strict=false` 不要求合并前先同步最新 main）、禁止 force push 与删除；
   审批数 0（单维护者自合）、管理员可越权应急（enforce_admins=false）、不要求线性历史（保留聚合
-  PR 的 merge commit）。**发版 commit（`changeset version` 产物）同样走 PR**，合并后再打
+  PR 的 merge commit）。另在仓库 ruleset（`27625032`）有 `deletion` / `non_fast_forward` 兜底。**发版 commit（`changeset version` 产物）同样走 PR**，合并后再打
   `v*` tag（轻量 tag，打在合并后的 main 顶端）。
 - **发版 commit 放进聚合分支、与内容批同一次合并**：`package.json` 在 `deploy-docs.yml` 的路径
   过滤里，单独为发版开 PR 再合一次 = 多镜像一次 `docs-release`、多一次文档站构建。

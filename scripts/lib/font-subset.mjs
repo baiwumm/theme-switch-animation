@@ -4,8 +4,15 @@
  * 口径来源：2026-12-24 字体子集瘦身（v1.29）——保留上游字体自带的全部非汉字字形
  * （ASCII / 拉丁符号 / 中文标点 / 全角字符），汉字只保留站点构建产物实际用到的字。
  */
+import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+
+/** 子集字体命名：maple-mono-cn-regular.<sha256 前 12 位>.woff2（内容寻址，杜绝新 CSS 配浏览器/CDN 旧缓存字体）。 */
+export const FONT_SUBSET_STEM = 'maple-mono-cn-regular'
+export const FONT_HASH_HEX_LENGTH = 12
+const FONT_SUBSET_URL_INNER = '\\/fonts\\/maple-mono-cn-regular(?:\\.[0-9a-f]{12})?\\.woff2'
+const FONT_SUBSET_URL_PATTERN = `url\\(\\s*["']?(${FONT_SUBSET_URL_INNER})["']?\\s*\\)`
 
 /** CJK 汉字区间：扩展 A (3400–4DBF) + 基本区 (4E00–9FFF) + 兼容汉字 (F900–FAFF)。
  * 不含 U+3000 等中文标点——上游字体本身不含 U+3000，强查会误报。 */
@@ -147,18 +154,71 @@ export function replaceUnicodeRangeDeclaration(cssText, declaration) {
   return cssText.replace(re, () => declaration)
 }
 
+export function sha256HexOfBytes(buf) {
+  return createHash('sha256').update(buf).digest('hex')
+}
+
+export function buildFontFileName(sha256Hex) {
+  if (!/^[0-9a-f]{64}$/.test(sha256Hex)) throw new Error(`非法小写 SHA-256 十六进制串: "${sha256Hex}"`)
+  return `${FONT_SUBSET_STEM}.${sha256Hex.slice(0, FONT_HASH_HEX_LENGTH)}.woff2`
+}
+
+export function buildFontFileNameForBytes(buf) {
+  return buildFontFileName(sha256HexOfBytes(buf))
+}
+
+/** 受管子集字体文件名（旧未哈希版或 12 位哈希版），供清理 public/out 残留旧字体时精确匹配、不误伤其他字体或 OFL.txt。 */
+export function isManagedSubsetFontFileName(fileName) {
+  return new RegExp(`^${FONT_SUBSET_STEM}(?:\\.[0-9a-f]{12})?\\.woff2$`).test(fileName)
+}
+
+/**
+ * 提取 CSS 中唯一的子集字体 src URL（兼容旧未哈希写法与哈希写法）。
+ * 找不到或存在多个不同 URL 时抛错，防止重裁/校验静默作用在错误的字体声明上。
+ */
+export function extractFontSubsetUrl(cssText) {
+  // 每次新建 RegExp：g 标记有 lastIndex 状态，跨次复用正则对象会导致奇偶次调用结果交替漏匹配
+  const re = new RegExp(FONT_SUBSET_URL_PATTERN, 'g')
+  const urls = [...new Set([...cssText.matchAll(re)].map((m) => m[1]))]
+  if (urls.length === 0) {
+    throw new Error('CSS 中未找到 Maple Mono CN 子集字体 url(/fonts/maple-mono-cn-regular...) 声明')
+  }
+  if (urls.length > 1) {
+    throw new Error(`CSS 中出现多个不同的子集字体 url（${urls.join('、')}），无法唯一确定`)
+  }
+  return { url: urls[0], fileName: urls[0].slice('/fonts/'.length) }
+}
+
+/**
+ * 把 CSS 中唯一的子集字体 url 替换为带内容哈希的 public URL（幂等：已指向目标 URL 时重复执行结果不变）。
+ * 强制目标必须带 12 位哈希，从入口杜绝把无哈希 URL 写回 globals.css。
+ */
+export function replaceFontSubsetUrl(cssText, publicUrl) {
+  if (!new RegExp(`^/fonts/${FONT_SUBSET_STEM}\\.[0-9a-f]{${FONT_HASH_HEX_LENGTH}}\\.woff2$`).test(publicUrl)) {
+    throw new Error(`拒绝写入非内容哈希字体 URL: "${publicUrl}"（期望形如 /fonts/maple-mono-cn-regular.<12位hex>.woff2）`)
+  }
+  const re = new RegExp(FONT_SUBSET_URL_PATTERN, 'g')
+  const matches = cssText.match(re) ?? []
+  if (matches.length !== 1) {
+    throw new Error(`期望替换唯一 1 处子集字体 url，实际匹配到 ${matches.length} 处`)
+  }
+  return cssText.replace(re, () => `url("${publicUrl}")`)
+}
+
 /**
  * 替换 @font-face 上方的注释块，写入由校验脚本可机器复核的精确统计行（码点数 / 字节数），
  * 并保留 FOUT / optional / 不 preload 的取舍说明与标准修复命令。
  */
 export function replaceFontSubsetComment(cssText, { subsetCodepointCount, byteLength, upstreamCodepointCount, upstreamBytes = 1772496 }) {
   const comment = `/*
- * Maple Mono CN —— 自托管子集字体（与 better-admin / token-usage 端同源同命名）
+ * Maple Mono CN —— 自托管子集字体（上游与 better-admin / token-usage 端同源，文件名带内容哈希）
  *
  * 来源：Maple Mono（开源，OFL-1.1，https://github.com/subframe7536/maple-font v7.9）
  * 许可原文随字体一起发布：/fonts/OFL.txt（public 目录，静态导出会带进 out/）。
  * 上游完整字体：${upstreamCodepointCount} 码点 / ${upstreamBytes.toLocaleString('en-US')} 字节；当前子集：${subsetCodepointCount} 码点，woff2 ${byteLength.toLocaleString('en-US')} 字节
  * （保留上游全部非汉字字形 + 导出站点 out 实际用字；本行统计由 verify-font-subset.mjs 逐字核对）。
+ * 缓存安全：src 文件名携带内容 SHA-256 前 12 位（maple-mono-cn-regular.<hash>.woff2），字体字节一变 URL 即变，
+ * 不会把新 unicode-range 配到浏览器/CDN 缓存的旧 cmap 上；重裁自动清理 public/fonts 下旧哈希或未哈希旧文件。
  * 取舍（2026-12-24 先量后改）：1.77MB 单体在受限网络下约 17s 到达并在首屏绘制后换字（FOUT）；
  * 即使缩到约 110KB，swap 也会在 FCP 之后换字，故 font-display 用 optional：块期内到达首屏即用
  * Maple Mono，慢网首次访问直接定格系统字体、不换字、不抖动；同时不 preload（实测 preload 与首屏
