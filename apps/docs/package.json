@@ -30,7 +30,7 @@
   },
   "scripts": {
     "dev": "pnpm -w run build && next dev",
-    "build": "pnpm -w run build && next build",
+    "build": "pnpm -w run build && next build && node ../../scripts/verify-font-subset.mjs",
     "preview": "serve out",
     "lint": "biome check .",
     "typecheck": "node ../../scripts/generate-doc-examples.mjs --check && tsc --noEmit"

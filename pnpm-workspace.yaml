@@ -23,7 +23,9 @@ trustPolicy: no-downgrade
 
 # Dependabot 安全告警的强制修复：上游钉死旧范围、semver 内无法自然升到修复版，
 # 只能 override 跨 major。2026-12-05 复核：@eslint/config-array 已改用 minimatch ^11.0.5，
-# 对应 override 已移除；js-beautify 仍钉 glob ^13.0.6，保留 glob override。
+# 旧的针对它的 minimatch override 已移除；但同日晚些 Dependabot 又刷出 minimatch 本体
+# 构建期告警（5f65192），下方 `minimatch@10` / `minimatch@11` override 为当前生效项，勿删。
+# js-beautify 仍钉 glob ^13.0.6，保留 glob override。
 # glob@^13.0.6：>= 9.0.0 <= 14.0.1 有 AbortSignal 取消绕过，修复版 14.0.2；
 # 只匹配 13.x 请求，不动 glob@2/3/4 这类老包。
 overrides:
