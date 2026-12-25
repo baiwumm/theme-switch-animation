@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { fromAction } from 'svelte/attachments'
 
   import { createThemeAnimation, ThemeAnimationDirection } from 'theme-switch-animation/svelte'
   import type { ThemeAnimationCellShape, ThemeAnimationType } from 'theme-switch-animation/svelte'
@@ -118,10 +119,11 @@
 
   // 非受控模式；转场回调内 async () => { …; await tick() }，浏览器等 Svelte DOM 更新后截图
   const { trigger, toggleTheme, isDark } = createThemeAnimation<HTMLButtonElement>(options)
+  const attachTrigger = fromAction(trigger)
 </script>
 
 <div class="switch-card">
-  <button use:trigger class="switch-button" data-animation-type={animationType} onclick={toggleTheme}>
+  <button {@attach attachTrigger} class="switch-button" data-animation-type={animationType} onclick={toggleTheme}>
     <strong>{label}</strong>
     <span class="hint">{hint}</span>
     <span class="state">{$isDark ? '🌙 切到亮色' : '☀️ 切到暗色'}</span>
@@ -133,8 +135,7 @@
       {#each DIRECTION_OPTIONS as d (d)}
         <button
           type="button"
-          class="chip chip-sm"
-          class:active={direction === d}
+          class={['chip', 'chip-sm', { active: direction === d }]}
           onclick={() => (direction = d)}
         >
           {d.toUpperCase()}
@@ -149,8 +150,7 @@
       {#each SLAT_OPTIONS as s (s)}
         <button
           type="button"
-          class="chip chip-sm"
-          class:active={slatWidth === s}
+          class={['chip', 'chip-sm', { active: slatWidth === s }]}
           onclick={() => (slatWidth = s)}
         >
           {s}px
@@ -165,8 +165,7 @@
       {#each CELL_SHAPE_OPTIONS as s (s.value)}
         <button
           type="button"
-          class="chip chip-sm"
-          class:active={cellShape === s.value}
+          class={['chip', 'chip-sm', { active: cellShape === s.value }]}
           onclick={() => (cellShape = s.value)}
         >
           {s.label}
@@ -175,8 +174,7 @@
       {#each CELL_SIZE_OPTIONS as c (c)}
         <button
           type="button"
-          class="chip chip-sm"
-          class:active={cellSize === c}
+          class={['chip', 'chip-sm', { active: cellSize === c }]}
           onclick={() => (cellSize = c)}
         >
           {c}px
@@ -191,8 +189,7 @@
       {#each WAVE_OPTIONS as w (w)}
         <button
           type="button"
-          class="chip chip-sm"
-          class:active={waveWidth === w}
+          class={['chip', 'chip-sm', { active: waveWidth === w }]}
           onclick={() => (waveWidth = w)}
         >
           {w}px
@@ -207,8 +204,7 @@
       {#each BLADE_OPTIONS as b (b)}
         <button
           type="button"
-          class="chip chip-sm"
-          class:active={bladeCount === b}
+          class={['chip', 'chip-sm', { active: bladeCount === b }]}
           onclick={() => (bladeCount = b)}
         >
           {b}
@@ -223,8 +219,7 @@
       {#each REVERSE_OPTIONS as r (String(r.value))}
         <button
           type="button"
-          class="chip chip-sm"
-          class:active={reverse === r.value}
+          class={['chip', 'chip-sm', { active: reverse === r.value }]}
           onclick={() => (reverse = r.value)}
         >
           {r.label}

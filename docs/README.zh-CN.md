@@ -103,6 +103,7 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 
 ```svelte
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments'
   import { ThemeAnimationType, createThemeAnimation } from 'theme-switch-animation/svelte'
 
   const { trigger, toggleTheme, isDark } = createThemeAnimation<HTMLButtonElement>({
@@ -110,13 +111,15 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
     duration: 750,
     reverse: 'auto',
   })
+
+  const attachTrigger = fromAction(trigger)
 </script>
 
-<button use:trigger onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
+<button {@attach attachTrigger} onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
 ```
 
-- Svelte 4 写法：`on:click={toggleTheme}`；Svelte 5 写法：`onclick={toggleTheme}`。
-- `trigger` 是 `use:` action（卸载时自动清空触发元素引用）；`isDark` / `finished` 是 `Readable` store（模板里 `$isDark` / `$finished` 自动订阅）。
+- Svelte 5.29+ 推荐 `{@attach fromAction(trigger)}`（`fromAction` 来自 `svelte/attachments`，`onclick={toggleTheme}`）；Svelte 4 仍用 `use:trigger`（`on:click={toggleTheme}`）——`trigger` 的 action 形态保持兼容，卸载时自动清空触发元素引用。
+- `isDark` / `finished` 是 `Readable` store（模板里 `$isDark` / `$finished` 自动订阅）。
 - 受控模式下 `isDark` 可传布尔或 `Readable<boolean>` store；两种形态下返回值 `$isDark` **都由外部源派生**：点击只调用 `onChange`，不乐观改写 `$isDark`——`onChange` 空操作或抛错时按钮文案保持外部真值。外部独立修改布尔字段（可变 options / `$props()` / getter 对象）、动态换绑 store（boolean→store、store→新 store、store→boolean）以及受控↔非受控切换都会重建订阅且不泄漏旧订阅；卸载时自动清理全部订阅、轮询与字段包装。
 - 转场路线：`startViewTransition` 回调内 `await tick()`，截图前 Svelte DOM 已更新；SSR 下 `onMount` 为 no-op，可在 SvelteKit SSR 中安全执行。
 
@@ -168,11 +171,11 @@ export default defineNuxtConfig({
 | `darkClassName` | `string` | 暗色类名，默认 `dark`（与 next-themes / color-mode 默认一致）。必须是**单个 class token**，含空白或空串静默回落 `dark`（`classList.toggle('a b')` 在浏览器里直接抛错）；适配层在挂载 / 创建时锁定该值，运行中改它需要重新挂载，否则观察器与 toggle 会指向不同 class |
 | `isDark` + `onChange` | — | 同时提供 → 受控模式；都缺省 → 非受控（localStorage key 为 `THEME_STORAGE_KEY` 常量 `theme-switch-animation`，`observeThemeClass` 可带自定义 key）；只提供其一 → 契约不完整（开发环境 console.warn，按非受控工作） |
 
-返回值（React / Vue / Svelte 形态对齐：Vue 的 `isDark` / `finished` 是 Ref，Svelte 的 `trigger` 是 action、`isDark` / `finished` 是 `Readable` store）：
+返回值（React / Vue / Svelte 形态对齐：Vue 的 `isDark` / `finished` 是 Ref，Svelte 的 `trigger` 是 Svelte 4 兼容 action、`isDark` / `finished` 是 `Readable` store）：
 
 | 字段 | 说明 |
 | --- | --- |
-| `ref` / `triggerRef` / `trigger` | 挂到触发元素；中心扩散类动画以该元素中心为圆心（Svelte 用 `use:trigger`） |
+| `ref` / `triggerRef` / `trigger` | 挂到触发元素；中心扩散类动画以该元素中心为圆心（Svelte 4 用 `use:trigger`；Svelte 5.29+ 用 `{@attach fromAction(trigger)}`） |
 | `toggleTheme` | 触发一次切换（内部走 `startViewTransition`） |
 | `isDark` | 当前暗色状态；非受控多实例间自动同步（Svelte 为 store；受控模式选项额外接受 `Readable<boolean>`） |
 | `finished` | 最近一次切换动画的结束 Promise；除跳过（`AbortError`）外，错误会 reject，显式 `await` 仍需自行捕获（Svelte 为 store，`$finished` / `get()` 取最新一轮） |

@@ -100,20 +100,24 @@ const { triggerRef, toggleTheme, isDark } = useThemeAnimation<HTMLButtonElement>
 
 ```svelte
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments'
   import { ThemeAnimationType, createThemeAnimation } from 'theme-switch-animation/svelte'
 
   const { trigger, toggleTheme, isDark } = createThemeAnimation({
     animationType: ThemeAnimationType.CIRCLE,
     reverse: 'auto',
   })
+
+  const attachTrigger = fromAction(trigger)
 </script>
 
-<button use:trigger onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
+<button {@attach attachTrigger} onclick={toggleTheme}>{$isDark ? '🌙' : '☀️'}</button>
 ```
 
-`trigger` is an action (`use:trigger`), and `isDark` / `finished` are readable stores. Svelte 4 uses
-`on:click` instead of `onclick`. In controlled mode `isDark` accepts a boolean or a `Readable<boolean>`
-store, and `$isDark` is always derived from that external source: clicks only call `onChange` (no optimistic
+`trigger` remains a Svelte 4-compatible action. On Svelte 5.29+ wrap it with `fromAction(trigger)`
+from `svelte/attachments` and use `{@attach attachTrigger}` (Svelte 5.63 deprecates `use:` actions);
+Svelte 4 keeps `use:trigger` and `on:click={toggleTheme}`. `isDark` / `finished` are readable stores. In
+controlled mode `isDark` accepts a boolean or a `Readable<boolean>` store, and `$isDark` is always derived from that external source: clicks only call `onChange` (no optimistic
 override when `onChange` is a no-op or throws), external boolean edits and `boolean ↔ store` rebinding
 re-subscribe without leaking old stores, and controlled ↔ uncontrolled switching is supported.
 

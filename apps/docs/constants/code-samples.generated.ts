@@ -189,6 +189,14 @@ export const codeSamples: Record<CodeFramework, CodeLine[]> = {
     { tokens: [
             { text: "  ", t: "pln" },
             { text: "import", t: "kw" },
+            { text: " { fromAction } ", t: "pln" },
+            { text: "from", t: "kw" },
+            { text: " ", t: "pln" },
+            { text: "'svelte/attachments'", t: "str" },
+          ] },
+    { tokens: [
+            { text: "  ", t: "pln" },
+            { text: "import", t: "kw" },
             { text: " { ", t: "pln" },
             { text: "ThemeAnimationType", t: "fn" },
             { text: ", ", t: "pln" },
@@ -223,12 +231,20 @@ export const codeSamples: Record<CodeFramework, CodeLine[]> = {
     { tokens: [
             { text: "  })", t: "pln" },
           ] },
+    { tokens: [] },
+    { tokens: [
+            { text: "  ", t: "pln" },
+            { text: "const", t: "kw" },
+            { text: " attachTrigger = ", t: "pln" },
+            { text: "fromAction", t: "fn" },
+            { text: "(trigger)", t: "pln" },
+          ] },
     { tokens: [
             { text: "</script>", t: "pln" },
           ] },
     { tokens: [] },
     { tokens: [
-            { text: "<button use:trigger onclick={toggleTheme}>", t: "pln" },
+            { text: "<button {@attach attachTrigger} onclick={toggleTheme}>", t: "pln" },
           ] },
     { tokens: [
             { text: "  {$isDark ? ", t: "pln" },

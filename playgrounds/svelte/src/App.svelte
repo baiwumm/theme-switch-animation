@@ -82,7 +82,7 @@
   <div class="presets" role="group" aria-label="duration 预设">
     <span>duration</span>
     {#each DURATION_PRESETS as p (p.value)}
-      <button class="chip" class:active={duration === p.value} onclick={() => (duration = p.value)}>
+      <button class={['chip', { active: duration === p.value }]} onclick={() => (duration = p.value)}>
         {p.label}
       </button>
     {/each}
@@ -90,7 +90,7 @@
   <div class="presets" role="group" aria-label="easing 预设">
     <span>easing</span>
     {#each EASING_PRESETS as p (p.value)}
-      <button class="chip" class:active={easing === p.value} onclick={() => (easing = p.value)}>
+      <button class={['chip', { active: easing === p.value }]} onclick={() => (easing = p.value)}>
         {p.label}
       </button>
     {/each}

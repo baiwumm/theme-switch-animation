@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v1.34（审计 P1-03 示例编译门禁收尾，未发版；见 §10 修订记录） |
+| 版本 | v1.35（P2-05 Svelte 5.63 迁移收尾，未发版；见 §10 修订记录） |
 | 日期 | 2026-09-21 |
 | 状态 | 已评审通过，持续开发中（进展见 §10 修订记录） |
 | 仓库 / npm 包名 | `theme-switch-animation`（npm 已注册并发布） |
@@ -377,6 +377,13 @@ export type { ThemeAnimationOptions, ... } from '@theme-switch-animation/core'
 
 ## 10. 修订记录
 
+### v1.35（未发版，2026-12-25 P2-05 Svelte 5.63 迁移）
+
+1. **依赖升级**：Svelte 5.61.1 → 5.63.0；根与 `packages/svelte` 保持 `^5.61.1` 声明（锁文件解析 5.63.0），`playgrounds/svelte` 钉 `5.63.0`，`pnpm-lock.yaml` 同步刷新。
+2. **弃用语法迁移**：仓库内 8 个 `.svelte` 文件（4 个 playground 组件/示例 + 4 个适配层测试组件）全部迁移：`use:trigger` → `{@attach fromAction(trigger)}`（`fromAction` 来自 `svelte/attachments`，Svelte 5.29+）；`class:` 指令 → `class` 数组/对象写法。适配层 `CreateThemeAnimationResult.trigger` / 实现类型由 `Action<T>` 改为 `Action<T, void>`，使官方 `fromAction(trigger)` 类型兼容；`trigger` 仍返回 `{ destroy }`，Svelte 4 `use:trigger` 运行时兼容保持不变（`scripts/verify-minimum-versions.mjs` 的 Svelte 4.0.0 用例仍用 `use:trigger`）。
+3. **文档与 changeset**：根 README 与 `docs/README.zh-CN.md` 的 Svelte 快速开始改为 `fromAction(trigger)` + `{@attach attachTrigger}`，并注明 Svelte 4 继续使用 `use:trigger` / `on:click`；文档站 codePanel 由 fixture 重新生成。新增 patch changeset `.changeset/svelte-5-63-migration.md`（README 与公开 `trigger` 类型面变化，无运行时行为变化）。
+4. **验收**：`pnpm -C playgrounds/svelte typecheck` 由 15 warnings 降为 0 errors 0 warnings；`pnpm vitest run packages/svelte/src`（2 文件 46 例）通过且无 action 弃用警告；`node scripts/verify-minimum-versions.mjs --only=svelte4` PASS（Svelte 4.0.0 实装）；根 typecheck / lint / test / build、docs lint / typecheck / build 全绿。无动画类型 / core 运行时行为变化；P2-05 关闭，剩余未完成项仅 P2-2 LOGO_MASK 设计稿待立项与 `docs/next-steps.md` §2 外部真机项。
+
 ### v1.34（未发版，2026-12-25 审计 P1-03 示例编译门禁收尾）
 
 1. **P1-03 剩余项完成：可复制示例抽为可编译 fixture**：为五个框架各补一份真实示例，直接放进对应 playground 既有 typecheck 范围：`playgrounds/react/src/examples/quick-start.tsx`、`playgrounds/vue/src/examples/quick-start.vue`、`playgrounds/svelte/src/examples/quick-start.svelte`、`playgrounds/next/examples/controlled-theme-toggle.tsx`（next-themes 受控接线）、`playgrounds/nuxt/examples/nuxt-config.ts` 与 `quick-start.vue`（模块注册、自动导入与函数 ref 桥接）。React / Vue / Svelte / Next / Nuxt 各自 typecheck 均实际编译这些文件；trigger 与受控状态的运行路径仍由五个 playground 与既有实机验收覆盖。
@@ -716,4 +723,4 @@ Svelte 框架接入并随 0.8.0 发版（分支 `feat/svelte-adapter` 合并为 
 
 ---
 
-**当前状态（2026-12-25）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.34。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；2026-12-22 审计修复计划内可执行项已收尾（P1-03 示例编译门禁见 v1.34；P2-05 Svelte 5.63 迁移暂缓另立项）；剩余事项（P2-2 LOGO_MASK 设计稿与 9 项推荐口径待立项决策见 `docs/logo-mask-design.md`；真机缩放与 Safari/iOS 反馈排查见 `docs/next-steps.md` §2）。
+**当前状态（2026-12-25）**：**0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.6.1 / 0.6.2 / 0.7.0 / 0.7.1 / 0.8.0 均已发布**，npm `latest = 0.8.0`（0.2.0 起走 OIDC Trusted Publishing，provenance 已实测挂上；0.5.0 = P3 批次三项 minor：reverse 接入面 5 → 9、CURTAIN direction、QR_GRID cellSize/cellShape；0.5.1 = README 门面封面 patch；0.6.0 = 11 个零消费类型导出收回，breaking 仅类型面；0.6.1 / 0.6.2 = README 双语拆分与 npm 包页语言修正；0.7.0 = P3-11 双 minor：reverse 补接 TRIANGLE / HEXAGON，接入面 11 类；0.7.1 = `@nuxt/schema` optional peer 与子路径 `default` 解析兜底；0.8.0 = Svelte 4+ / SvelteKit 适配）。本文档随实现推进到 v1.35。动画类型扩展已冻结（v1.13 起 15 种，理由见 `docs/animation-roadmap.md` §4），`reverse` 接入面 v1.24 起 11 类（判据与分期见 `docs/reverse-option-design.md`）；2026-12-22 审计修复计划内可执行项已收尾（P1-03 示例编译门禁见 v1.34；P2-05 Svelte 5.63 迁移见 v1.35）；剩余事项（P2-2 LOGO_MASK 设计稿与 9 项推荐口径待立项决策见 `docs/logo-mask-design.md`；真机缩放与 Safari/iOS 反馈排查见 `docs/next-steps.md` §2）。

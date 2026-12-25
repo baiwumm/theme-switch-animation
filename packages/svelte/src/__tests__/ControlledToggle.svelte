@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments'
   import { createThemeAnimation, ThemeAnimationType } from '../index'
 
   let { onChangeSpy }: { onChangeSpy?: (next: boolean) => void } = $props()
@@ -21,6 +22,7 @@
   }
 
   const { trigger, toggleTheme, isDark } = createThemeAnimation<HTMLButtonElement>(options)
+  const attachTrigger = fromAction(trigger)
 </script>
 
-<button use:trigger onclick={toggleTheme} data-testid="toggle">{$isDark ? '🌙' : '☀️'}</button>
+<button {@attach attachTrigger} onclick={toggleTheme} data-testid="toggle">{$isDark ? '🌙' : '☀️'}</button>

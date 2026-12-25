@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromAction } from 'svelte/attachments'
   import { writable } from 'svelte/store'
   import type { Readable } from 'svelte/store'
 
@@ -31,6 +32,7 @@
   }
 
   const { trigger, toggleTheme, isDark, finished } = createThemeAnimation<HTMLButtonElement>(options)
+  const attachTrigger = fromAction(trigger)
 
   onMount(() => {
     // 卸载时清理演示写入的主题属性，避免影响后续卡片
@@ -46,7 +48,7 @@
     回调：<code>{lastCallback}</code>
   </p>
   <div class="presets">
-    <button class="chip" use:trigger onclick={toggleTheme} data-testid="controlled-toggle">
+    <button class="chip" {@attach attachTrigger} onclick={toggleTheme} data-testid="controlled-toggle">
       {$isDark ? '🌙 当前暗（受控）' : '☀️ 当前亮（受控）'} · 点击走 toggleTheme
     </button>
     <button
@@ -60,8 +62,7 @@
       外部独立翻转布尔 isDark
     </button>
     <button
-      class="chip"
-      class:active={storeSource}
+      class={['chip', { active: storeSource }]}
       onclick={() => {
         storeSource = !storeSource
       }}
@@ -69,8 +70,7 @@
       切换为 {storeSource ? 'boolean 源' : 'store 源'}
     </button>
     <button
-      class="chip"
-      class:active={rejectUpdate}
+      class={['chip', { active: rejectUpdate }]}
       onclick={() => {
         rejectUpdate = !rejectUpdate
       }}
@@ -78,8 +78,7 @@
       {rejectUpdate ? '已开启：onChange 空操作（拒绝更新）' : '开启 onChange 空操作'}
     </button>
     <button
-      class="chip"
-      class:active={throwError}
+      class={['chip', { active: throwError }]}
       onclick={() => {
         throwError = !throwError
       }}
