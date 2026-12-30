@@ -15,9 +15,10 @@
  *   四角只差一点点也算残留——“边缘略重”不是标准；
  * - 转场 `outcome === 'ok'`，且全程无 pageerror。
  */
-export function judgeBlurCoverage({ animated, endStats, settledStats, outcome, pageErrors = [] }) {
+export function judgeBlurCoverage({ animated, startStats, endStats, settledStats, outcome, pageErrors = [] }) {
   const reasons = []
   if (!animated) reasons.push('转场未动画（animated=false）')
+  if (startStats && startStats.minAlpha !== 0) reasons.push(`首帧整屏 minAlpha=${startStats.minAlpha}，应为 0`)
   if (!endStats) reasons.push('t=1 末帧截图缺失（未捕获到 mask 动画）')
   else if (endStats.minAlpha !== 1) reasons.push(`t=1 整屏 minAlpha=${endStats.minAlpha}，应为 1`)
   if (outcome !== 'ok') reasons.push(`转场结果 ${outcome}，应为 ok`)
@@ -25,4 +26,10 @@ export function judgeBlurCoverage({ animated, endStats, settledStats, outcome, p
   if (!settledStats) reasons.push('结算后截图缺失')
   else if (settledStats.minAlpha !== 1) reasons.push(`结算后整屏 minAlpha=${settledStats.minAlpha}，应为 1`)
   return { pass: reasons.length === 0, reasons }
+}
+
+/** reverse 取证把首帧旧层全可见也列为硬门禁；漏传证据必须报错，不能静默跳过。 */
+export function judgeReverseTerminalCoverage(input) {
+  if (!input?.startStats) throw new TypeError('reverse 取证必须提供首帧统计')
+  return judgeBlurCoverage(input)
 }
