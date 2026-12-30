@@ -119,6 +119,8 @@ jobs:
         with:
           name: release-artifacts
           path: .release-artifacts/
+          # v7 默认忽略以点开头的目录；这里只上传刚重建的发布产物目录。
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
