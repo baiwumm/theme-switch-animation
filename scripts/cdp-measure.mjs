@@ -3,17 +3,14 @@
  * 用 CDP 驱动无头 Chromium（Chrome / Edge 均可），按 DevTools 档位对 Next playground
  * 做受控模式点击压测，统计每次点击后 html class 翻转耗时；>300ms 即视为 §5.4 协议超时兜底触发。
  *
- * 前置：`pnpm build` + `next build`（playgrounds/next），并分别启动：
- *   - 产物服务：`npx next start --port 5222`（playgrounds/next 下）
- *   - 无头浏览器：`--headless=new --remote-debugging-port=19222`
- * 注意：Windows 上部分端口落在 Hyper-V/WinNAT 保留区间会导致 bind 失败（如 9223），
- * 19222 已实测可用；可用 `netsh interface ipv4 show excludedportrange protocol=tcp` 查询。
- * 或直接运行 `pnpm test:acceptance`（需先自行启动上述两个进程）。
+ * 推荐直接运行 `pnpm test:acceptance`：入口会构建 playground、分配动态端口并启动 Chrome。
+ * 手动调试时才需要自行准备 Next 产物服务与无头浏览器，并注入 ACCEPTANCE_CDP_PORT /
+ * ACCEPTANCE_NEXT_URL / ACCEPTANCE_BUILD_ID（marker 身份校验不可绕过）。
  */
-import { connectPage, sleep } from './cdp-lib.mjs'
+import { connectPage, navigatePage, sleep, waitForAcceptanceReady } from './cdp-lib.mjs'
 
 const CDP_PORT = Number(process.env.ACCEPTANCE_CDP_PORT ?? 19222)
-const PAGE_URL = process.env.ACCEPTANCE_URL ?? 'http://127.0.0.1:5222/'
+const PAGE_URL = process.env.ACCEPTANCE_NEXT_URL ?? process.env.ACCEPTANCE_URL ?? 'http://127.0.0.1:5222/'
 const CLICKS_PER_PROFILE = 25
 const CLICK_INTERVAL_MS = 400
 const TIMEOUT_MS = 300
@@ -28,12 +25,22 @@ const profiles = [
   { name: 'CPU 6x + Slow 3G', cpu: 6, net: { latency: 2000, downloadThroughput: (400 * 1024) / 8, uploadThroughput: (400 * 1024) / 8 } },
 ]
 
-async function run(send) {
+async function run(ws) {
+  const { send } = ws
   await send('Page.enable')
   await send('Runtime.enable')
   await send('Network.enable')
-  await send('Page.navigate', { url: PAGE_URL })
-  await sleep(3000)
+  await navigatePage(ws, PAGE_URL)
+  await waitForAcceptanceReady(ws, { app: 'next', url: PAGE_URL })
+
+  const buttonCount = await send('Runtime.evaluate', {
+    expression: `document.querySelectorAll('.switch-button[data-theme-state]').length`,
+    returnByValue: true,
+  })
+  const readyButtons = buttonCount.result?.result?.value
+  if (!Number.isInteger(readyButtons) || readyButtons < 1) {
+    throw new Error(`Next playground 应有至少 1 个就绪按钮，实际 ${readyButtons}`)
+  }
 
   // 安装观测：记录 html class 翻转时刻
   await send('Runtime.evaluate', {
@@ -55,12 +62,12 @@ async function run(send) {
     else await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
     await sleep(500)
 
-    // 清空日志，逐次点击（5 个按钮轮询 CLICKS_PER_PROFILE 次）
+    // 清空日志，逐次点击（全部就绪按钮轮询 CLICKS_PER_PROFILE 次）
     await send('Runtime.evaluate', { expression: 'window.__log = []', returnByValue: true })
     for (let i = 0; i < CLICKS_PER_PROFILE; i++) {
       await send('Runtime.evaluate', {
         expression: `(() => {
-          const b = document.querySelectorAll('.switch-button')[${i % 5}]
+          const b = document.querySelectorAll('.switch-button[data-theme-state]')[${i % readyButtons}]
           window.__log.push({ t: performance.now(), ev: 'click' })
           b.click()
         })()`,
@@ -119,12 +126,12 @@ async function restoreEmulation(send) {
 }
 
 async function main() {
-  const { send, close } = await connectPage(CDP_PORT)
+  const ws = await connectPage(CDP_PORT)
   try {
-    await run(send)
+    await run(ws)
   } finally {
-    await restoreEmulation(send)
-    close()
+    await restoreEmulation(ws.send)
+    ws.close()
   }
 }
 

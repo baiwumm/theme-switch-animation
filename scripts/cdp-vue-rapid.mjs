@@ -4,11 +4,10 @@
  * html class / 按钮文案三者一致）、无 skipped-transition 未捕获报错（window error +
  * console error）、最终 class 与 isDark 一致。附加 CPU 4x 档位复测一轮（§9-1 的恶劣条件）。
  *
- * 前置：`playgrounds/vue` 下 `pnpm build` 后 `npx vite preview --port 5224`；
- * 无头 Chromium 以 `--remote-debugging-port=19222` 启动。或运行 `pnpm test:acceptance`。
+ * 推荐运行 `pnpm test:acceptance`：入口会构建 Vue playground、分配动态端口并启动 Chrome。
  * 按钮数量从 DOM 读取（Phase 6 起为动画类型全矩阵，新增类型无需改本脚本）。
  */
-import { CDP_PORT, connectPage, sleep } from './cdp-lib.mjs'
+import { CDP_PORT, connectPage, navigatePage, sleep, waitForAcceptanceReady } from './cdp-lib.mjs'
 
 const PAGE_URL = process.env.ACCEPTANCE_VUE_URL ?? 'http://127.0.0.1:5224/'
 
@@ -29,8 +28,8 @@ await ws.send('Page.addScriptToEvaluateOnNewDocument', {
 })
 await ws.send('Page.enable')
 await ws.send('Runtime.enable')
-await ws.send('Page.navigate', { url: PAGE_URL })
-await sleep(5000)
+await navigatePage(ws, PAGE_URL)
+await waitForAcceptanceReady(ws, { app: 'vue', url: PAGE_URL })
 
 const countProbe = await ws.send('Runtime.evaluate', {
   expression: `document.querySelectorAll('.switch-button').length`,
@@ -61,16 +60,16 @@ async function checkConsistency(label) {
     expression: `JSON.stringify({
       stored: localStorage.getItem('theme-switch-animation'),
       htmlDark: document.documentElement.classList.contains('dark'),
-      btnDark: document.querySelector('.switch-button .state').textContent.includes('🌙'),
-      statusDark: document.querySelector('.status b').textContent.includes('暗色'),
+      btnState: document.querySelector('.switch-button')?.dataset.themeState ?? '',
+      statusState: document.querySelector('.status b')?.dataset.themeState ?? '',
     })`,
     returnByValue: true,
   })
   const s = JSON.parse(result.result.value)
   const storedDark = s.stored === 'dark'
-  const consistent = storedDark === s.htmlDark && storedDark === s.btnDark && storedDark === s.statusDark
+  const consistent = storedDark === s.htmlDark && storedDark === (s.btnState === 'dark') && storedDark === (s.statusState === 'dark')
   console.log(
-    `${label}: theme=${s.stored} htmlDark=${s.htmlDark} btn(🌙)=${s.btnDark} status(暗)=${s.statusDark} → ${consistent ? '一致 ✓' : '不一致 ✗'}`,
+    `${label}: theme=${s.stored} htmlDark=${s.htmlDark} btnState=${s.btnState} statusState=${s.statusState} → ${consistent ? '一致 ✓' : '不一致 ✗'}`,
   )
   return consistent
 }

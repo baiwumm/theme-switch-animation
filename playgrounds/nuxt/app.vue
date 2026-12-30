@@ -71,7 +71,7 @@ onUnmounted(() => stopObserving?.())
     <h1>theme-switch-animation · Nuxt playground</h1>
     <p class="status">
       受控模式 × @nuxtjs/color-mode（colorMode: <b>{{ colorMode.preference }}</b>，html class:
-      <b>{{ htmlIsDark ? darkClassName : 'light' }}</b>）
+      <b :data-theme-state="htmlIsDark ? 'dark' : 'light'">{{ htmlIsDark ? darkClassName : 'light' }}</b>）
     </p>
     <p>
       15 个按钮各持有一个受控 <code>useThemeAnimation</code> 实例（自动导入，无 import）；

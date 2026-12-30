@@ -405,11 +405,19 @@ Svelte 4（及 Svelte 5.0–5.28）：
 
 ## 10. 修订记录
 
-### v1.38（未发版，2026-12-30 审计 reverse 终帧覆盖修复）
+### v1.38（2026-12-31 全面审计整改，未发版）
 
-1. **M2：五类 reverse 的“理论终帧”在真实浏览器仍残留旧主题**：审计先用临时 Chromium 探针复现，再修复 `packages/core/src/masks.ts` / `styles.ts`。CIRCLE 的径向洞在 `v=0` 时仍留 0.5px 羽化，改为 `min(var(--theme-switch-radius), 0.5px)`；DIAMOND / HEXAGON 的透明芯条带同步收窄羽化，终帧为零宽；CLOCK_SWEEP 的反向 conic 先补回 `#000 v 360deg` 的完整实心周消除 12 点方向接缝，随后在独立复核中又发现并修正首帧方向——首段改为 `transparent 0 calc(v - min(v,12deg))`，确保 `v=372` 时新层全隐藏而不是全可见；TRIANGLE 的三半平面交集在触发点交叉处仍留约 0.58 alpha，透明 stop 再内缩 `TRIANGLE_REVERSE_TERMINAL_BIAS_PX = 1`。正向几何与动画类型不变。
-2. **回归取证入库**：新增 `scripts/verify-reverse-terminal.mjs` 与 `scripts/lib/reverse-terminal-scenario.mjs`，把临时探针固化为 26 场景 CI 门禁，同时覆盖 t=0 首帧与 t=1/结算后终帧；`package.json` 新增 `verify:reverse-terminal`，`.github/workflows/ci.yml` 的 `browser-evidence` 在 CIRCLE_BLUR 后执行。`scripts/lib/reverse-terminal-scenario.test.mjs` 覆盖矩阵完整性、黑白双向残留统计、最坏像素定位与坏缓冲拒绝，并按三通道而非仅红色通道判定；像素缓冲必须是等长 `Uint8Array`，reverse 判定入口强制要求首帧统计；core 字符串单测同步新 stop 结构，避免只锁错误基线。
-3. **依赖链背景（M1，独立 PR 处理）**：审计同时确认发布产物 `pnpm audit --prod` 为 0 漏洞，但开发/构建链存在 15 条 high 告警；`pnpm-workspace.yaml` 的 `glob` / `tar` / `minimatch` 等 security overrides 由独立 PR 升级清理。M1 属纯开发依赖变更，用 `changeset:skip` 豁免，不改 npm 产物。
+1. **审计结论与分批修复边界**：2026-12-30 对发布产物、core/适配层、CI/发布链路、依赖与实机验收做全面审计，确认 5 项需修复问题：M1 开发/构建链 `pnpm audit` 的 15 个 high 依赖告警；M2 reverse 终帧像素证据未覆盖首帧、CLOCK_SWEEP reverse 首帧方向错误且判定层只读红色通道；M3 `test:acceptance` 可由固定端口上的静态假页面骗过全部 8 支脚本。按“先复现、再独立分支修复、PR 检查通过后合并”执行；不新增动画类型、不改公开 API、不发版。
+
+2. **M1 依赖 override 收敛与双口径审计**：`pnpm-workspace.yaml` 将 `tar@7` 收敛到 `^8.2.3`、`node-forge@1` 收敛到 `^1.5.0`、`minimatch@11` 收敛到 `^11.0.25`，锁文件实际解析为 tar 8.2.3 / node-forge 1.6.0 / minimatch 11.0.30。修复前 `pnpm audit --json` 为 15 high / 0 critical，覆盖 esbuild、flat-cache、glob、ip、js-yaml、minimatch、node-forge、tar 等开发/构建链；发布 tarball 依赖口径 `pnpm audit --prod --json` 为 0。修复后完整审计与 `--prod` 审计均为 0。保留最小改动 override 而非无依据全量升级，避免扩大回归面。
+
+3. **M2 五类 reverse 的理论终帧在真实浏览器仍残留旧主题**：审计先用临时 Chromium 探针复现，再修复 `packages/core/src/masks.ts` / `styles.ts`。CIRCLE 的径向洞在 `v=0` 时仍留 0.5px 羽化，改为 `min(var(--theme-switch-radius), 0.5px)`；DIAMOND / HEXAGON 的透明芯条带同步收窄羽化，终帧为零宽；CLOCK_SWEEP 的反向 conic 先补回 `#000 v 360deg` 的完整实心周消除 12 点方向接缝，随后在独立复核中又发现并修正首帧方向——完整梯度改为 `transparent 0 calc(v - min(v,12deg)), #000 calc(v - min(v,12deg)) v, #000 v 360deg`，确保 `v=372` 时新层全隐藏而不是全可见、`v=0` 时新层全可见；TRIANGLE 的三半平面交集在触发点交叉处仍留约 0.58 alpha，透明 stop 再内缩 `TRIANGLE_REVERSE_TERMINAL_BIAS_PX = 1`。正向几何与动画类型不变。
+
+4. **M2 回归取证入库并接入 CI**：新增 `scripts/verify-reverse-terminal.mjs` 与判定层 `scripts/lib/reverse-terminal-scenario.mjs`，把临时探针固化为 26 场景 CI 门禁（11 类 reverse + 11 类正向对照，CIRCLE / DIAMOND 补大视口与偏心触发点），同时覆盖 t=0 首帧与 t=1/结算后终帧；`package.json` 新增 `verify:reverse-terminal`，`.github/workflows/ci.yml` 的 `browser-evidence` 在 CIRCLE_BLUR 后执行并上传证据。每个场景强制检查 t=0 整屏 `minAlpha===0`、t=1 与结算后 `minAlpha===1`，同时校验 `animated`、`outcome === 'ok'` 与无 pageerror。像素判定从单红色通道改为三通道极值（`fromDark=false` 取 `max(R,G,B)`，`fromDark=true` 取 `255-min(R,G,B)`），并补青色/红色非灰度反例；像素缓冲必须是等长 `Uint8Array`，reverse 判定入口强制要求首帧统计，避免异常颜色、稀疏缓冲或未来漏传时假通过。Playwright 导入、Chrome 关闭与 HTTP server 清理纳入 `try/finally`。本机 Chromium 26 场景全过，WebKit 仍以仓库既有 `PW_DIR` 矩阵为准，不把本机缺少可执行文件记成通过。
+
+5. **M3 CDP 验收 fail-closed 与一键自包含 runner**：修复前用静态假页面伪造 `.switch-button`、`data-theme-state`、主题按钮、localStorage 与 `document.startViewTransition`，8 支 CDP 脚本全部假绿，证明固定端口 + DOM 探针不能证明真实 playground。新增 `scripts/run-cdp-acceptance.mjs` 与 `scripts/lib/acceptance-target.mjs`：每轮生成随机 `ACCEPTANCE_BUILD_ID`，构建前向四个 playground 的 `public` 写入临时 marker，动态端口构建/启动 Next、Vue、Svelte、Nuxt 与本机 headless Chrome，按序执行 8 支脚本并可靠清理进程树、profile 与 marker；Windows 下显式 `cmd.exe /d /s /c` 调用 pnpm，避免 `shell:true + args` 的 DEP0190。`scripts/cdp-lib.mjs` 新增 `waitForRuntimeValue` / `assertAcceptanceTarget` / `waitForAcceptanceReady`，要求页面 origin、marker 的 app/buildId 与 DOM readiness 同时匹配；缺少 marker、旧 buildId 或静态假页面一律失败。CDP `send` 对 error/超时拒绝，空 `WebSocket` 不再产生 `undefined.result` 二次异常；`navigatePage` / `reloadPage` 必须等待主 frame 的 `loaderId` 变化，避免导航失败或同页刷新后立刻读到旧 document 而假红/假绿。playgrounds 只新增稳定 `data-theme-state` 状态属性，不改变视觉结构。
+
+6. **验收口径**：根门禁 `pnpm lint` / `typecheck` / `test` / `build`、`pnpm verify:package`、四 playground typecheck、M1 双口径 audit、M2 26 场景首尾帧证据与 M3 完整 `pnpm test:acceptance` 均须通过后合并；历史 `docs/archive/` 报告与既有修订条目不改写。WebKit 实机仍以仓库既有 `PW_DIR` 矩阵为准，不把本机缺少 Playwright WebKit 可执行文件记成通过。
 
 ### v1.37（2026-12-25 发版后治理收口）
 

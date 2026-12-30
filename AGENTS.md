@@ -34,9 +34,9 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
 |---|---|
 | 门禁四件套 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`（lint 覆盖 `packages/`、`scripts/`、`playgrounds/`；tsc 覆盖 `packages/*/src` 与 `tsconfig.node.json` 工程配置） |
 | 文档站 / 试验场 typecheck | `pnpm -C apps/docs typecheck`、各 `playgrounds/*` 的 `pnpm -C <dir> typecheck`（CI 已逐步兜底，见 ci.yml「Typecheck docs & playgrounds」） |
-| 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 23 个文件，含 `scripts/lib/*.test.mjs` 与包级 `index.test.ts`）；`pnpm eslint <file>` |
+| 单文件测试 / lint | `pnpm vitest run packages/core/src/masks.test.ts`（测试与源码同目录，共 23 个文件，含 `scripts/**/*.test.mjs` 与包级 `index.test.ts`）；`pnpm eslint <file>` |
 | 产物校验 | `pnpm verify:package`（build 之后跑；**必须用 `pnpm build`**——postbuild 要拷 nuxt runtime，`npx tsup` 会绕过它） |
-| 实机验收 | `pnpm test:acceptance`（8 个 CDP 脚本，需本机 Chrome；Svelte playground 预览端口 5225）+ CI `browser-evidence`（Playwright Chromium 跑 CIRCLE_BLUR / reverse 末帧覆盖、跨标签同步与受控属性暗→亮） |
+| 实机验收 | `pnpm test:acceptance`（一键构建并启动 Next / Vue / Svelte / Nuxt，动态端口 + 本轮构建 marker 后跑 8 个 CDP 脚本；需本机 Chrome，可用 `ACCEPTANCE_CHROME_PATH` 指定）+ CI `browser-evidence`（Playwright Chromium 跑 CIRCLE_BLUR / reverse 首尾帧覆盖、跨标签同步与受控属性暗→亮） |
 | CIRCLE_BLUR 末帧像素取证 | `PW_DIR=<pw> pnpm verify:blur-coverage -- --engine=chromium`（末帧 seek 截图取四角/整屏 min alpha，证据落 gitignored 的 `scripts/.blur-coverage-out/`；与 verify-engine / verify-firefox-video 串行不并行） |
 | reverse 首尾帧像素取证 | `PW_DIR=<pw> pnpm verify:reverse-terminal -- --engine=chromium [--channel=chrome\|msedge]`（11 类 reverse + 11 类正向对照，CIRCLE / DIAMOND 补大视口与偏心触发点；t=0 整屏 `minAlpha === 0`、t=1 与结算后整屏 `minAlpha === 1`，证据落 gitignored 的 `scripts/.verify-evidence/`；CI `browser-evidence` 已跑） |
 | 跨标签页同步验收 | `PW_DIR=<pw> pnpm verify:cross-tab -- --engine=chromium`（同一浏览器上下文两个独立 Page，证据落 `scripts/.verify-evidence/`；判定层单测随 `pnpm test` 跑） |

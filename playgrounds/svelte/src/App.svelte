@@ -68,7 +68,9 @@
 <main>
   <h1>theme-switch-animation · Svelte playground</h1>
   <p class="status">
-    当前主题（MutationObserver 读取 <code>&lt;html&gt;</code> class）：<b>{htmlIsDark ? '🌙 暗色' : '☀️ 亮色'}</b>
+    当前主题（MutationObserver 读取 <code>&lt;html&gt;</code> class）：<b data-theme-state={htmlIsDark ? 'dark' : 'light'}
+      >{htmlIsDark ? '🌙 暗色' : '☀️ 亮色'}</b
+    >
   </p>
   <p>
     15 个按钮各自是一个独立的 <code>createThemeAnimation</code> 实例——非受控模式下所有实例的

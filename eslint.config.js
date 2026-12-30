@@ -16,6 +16,7 @@ export default tseslint.config(
       'scripts/.verify-engine-out/**',
       'scripts/.blur-coverage-out/**',
       'scripts/.verify-evidence/**',
+      'scripts/.acceptance-chrome-profile/**',
       // 文档站自带 Biome 工具链（apps/docs/biome.json），不进根 eslint
       'apps/docs/**',
       // Vue SFC 由各 playground 的 vue-tsc 覆盖；根 eslint 未配置 vue parser
