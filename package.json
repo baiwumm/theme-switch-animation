@@ -82,6 +82,7 @@
     "font:subset": "node scripts/build-font-subset.mjs",
     "verify:font-subset": "node scripts/verify-font-subset.mjs",
     "verify:blur-coverage": "node scripts/verify-blur-coverage.mjs",
+    "verify:reverse-terminal": "node scripts/verify-reverse-terminal.mjs",
     "verify:cross-tab": "node scripts/verify-cross-tab.mjs",
     "changeset": "changeset",
     "version": "changeset version"

@@ -816,7 +816,8 @@ describe('角度驱动族（CLOCK_SWEEP / FAN）', () => {
     const spec = getClockSweepReverseRevealSpec(center)
     expect(spec.maskImage).toBe(
       `conic-gradient(from 0deg at 640px 400px, ` +
-      `transparent 0 calc(${v} - ${CLOCK_SWEEP_TAIL_DEG}deg), #000 ${v})`,
+      `transparent 0 calc(${v} - min(${v}, ${CLOCK_SWEEP_TAIL_DEG}deg)), ` +
+      `#000 calc(${v} - min(${v}, ${CLOCK_SWEEP_TAIL_DEG}deg)) ${v}, #000 ${v} 360deg)`,
     )
     expect(spec.from).toBe(FULL_CIRCLE_DEG + CLOCK_SWEEP_TAIL_DEG)
     expect(spec.to).toBe(0)
@@ -824,11 +825,18 @@ describe('角度驱动族（CLOCK_SWEEP / FAN）', () => {
     expect(spec.unit).toBe('deg')
   })
 
+  it('CLOCK_SWEEP 反向首帧透明、末帧实心：梯度首段必须跟随 v 而不是从 #000 起手', () => {
+    const spec = getClockSweepReverseRevealSpec(center)
+    expect(spec.maskImage).toContain(`transparent 0 calc(${v} - min(${v}, ${CLOCK_SWEEP_TAIL_DEG}deg))`)
+    expect(spec.from - CLOCK_SWEEP_TAIL_DEG).toBe(FULL_CIRCLE_DEG)
+    expect(spec.to).toBe(0)
+  })
+
   it('CLOCK_SWEEP 反向的 from 可直接沿用正向 to：conic 覆盖角度不是面积，没有正向那份半径余量要挤掉时间', () => {
     const fwd = getClockSweepRevealSpec(center)
     const rev = getClockSweepReverseRevealSpec(center)
     expect(rev.from).toBe(fwd.to)
-    // 末帧 v=0 时透明段两端与 #000 起点同落在 0deg，塌成零宽不留缝
+    // 末帧 v=0 时尾宽也收窄到 0，并显式闭合到 #000 360deg，防止 conic 退化成首色
     expect(rev.to).toBe(0)
     expect(rev.to - CLOCK_SWEEP_TAIL_DEG).toBeLessThan(0)
   })
@@ -1251,11 +1259,11 @@ describe('CIRCLE_BLUR 反向（径向洞 + 宽羽化）', () => {
 describe('DIAMOND 反向（对角洞式条带 add）', () => {
   const center = { x: 400, y: 300 }
   const v = `var(${REVEAL_VAR})`
-  /** 与 masks.ts 的条带串同构（S 烘进 px，±0.5px 抗锯齿斜坡） */
+  /** 与 masks.ts 的条带串同构（S 烘进 px，羽化随 v 收窄到 0） */
   const strip = (angle: number, s: number): string =>
-    `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} - 0.5px),` +
-    ` transparent calc(${s}px - ${v} + 0.5px) calc(${s}px + ${v} - 0.5px),` +
-    ` #000 calc(${s}px + ${v} + 0.5px))`
+    `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} - min(calc(${v} * 0.5), 0.5px)),` +
+    ` transparent calc(${s}px - ${v} + min(calc(${v} * 0.5), 0.5px)) calc(${s}px + ${v} - min(calc(${v} * 0.5), 0.5px)),` +
+    ` #000 calc(${s}px + ${v} + min(calc(${v} * 0.5), 0.5px)))`
 
   it('串结构：两条对角透明芯条带（135deg/45deg），默认 add 合成下透明区 = 两芯交集 = 菱形洞', () => {
     const spec = getDiamondReverseRevealSpec(center, viewport)
@@ -1308,21 +1316,22 @@ describe('DIAMOND 反向（对角洞式条带 add）', () => {
     }
   })
 
-  it('末帧全覆盖：v=0 时两带各留一条亚像素 dip 线、仅触发点交叉处 ~1px（与 CIRCLE reverse 同类容忍）', () => {
+  it('末帧全覆盖：v=0 时羽化收窄到 0，四个 stop 重合，不在触发点留 dip 线', () => {
     const spec = getDiamondReverseRevealSpec(center, viewport)
     expect(spec.to).toBe(0)
-    // 结构保证：条带两端都是 #000（v=0 时两段实心在触发点投影处相接，零残留）
+    // 结构保证：条带两端都是 #000，且 v=0 时透明芯零宽（不会单调化出 dip）
     expect(spec.maskImage.match(/#000 /g)).toHaveLength(4)
+    expect(spec.maskImage).toContain(`min(calc(${v} * 0.5), 0.5px)`)
   })
 })
 
 describe('TRIANGLE 反向（三个半平面 add，P3-11）', () => {
   const center = { x: 400, y: 300 }
   const v = `var(${REVEAL_VAR})`
-  /** 与 masks.ts 的半平面串同构（S 烘进 px，边界 = S − v×0.5，±0.5px 抗锯齿斜坡） */
+  /** 与 masks.ts 的半平面串同构（S 烘进 px，边界 = S − v×0.5，羽化随 v 收窄） */
   const halfPlane = (angle: number, s: number): string =>
-    `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * 0.5 - 0.5px),` +
-    ` transparent calc(${s}px - ${v} * 0.5 + 0.5px))`
+    `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * 0.5 - min(calc(${v} * 0.25), 0.5px)),` +
+      ` transparent calc(${s}px - ${v} * 0.5 + min(calc(${v} * 0.25), 0.5px) + 1px))`
 
   it('常量口径：覆盖余量 1.05（同 SQUARE_COVERAGE_MARGIN）、内切半径系数 0.5（外接圆 = 2a）', () => {
     expect(TRIANGLE_REVERSE_COVERAGE_FACTOR).toBe(1.05)
@@ -1385,8 +1394,9 @@ describe('TRIANGLE 反向（三个半平面 add，P3-11）', () => {
     const spec = getTriangleReverseRevealSpec(center, viewport)
     expect(spec.to).toBe(0)
     // 结构保证：每层「边界外 #000、边界内 transparent」，v=0 时三条边都过触发点，
-    // 交集收缩为空（仅触发点交叉处留亚像素半透明斜坡，预检 18 帧 × 两档 dsf 末帧旧主题像素 = 0）
+    // 且羽化同步归零，交集收缩为空
     expect(spec.maskImage.match(/#000 /g)).toHaveLength(3)
+    expect(spec.maskImage).toContain(`min(calc(${v} * 0.25), 0.5px)`)
   })
 })
 
@@ -1394,11 +1404,11 @@ describe('HEXAGON 反向（三条透明芯条带 add，P3-11 补全）', () => {
   const center = { x: 400, y: 300 }
   const v = `var(${REVEAL_VAR})`
   const K = '0.8661'
-  /** 与 masks.ts 的条带串同构（S 烘进 px，芯边界 = S ± v×k，±0.5px 抗锯齿斜坡） */
+  /** 与 masks.ts 的条带串同构（S 烘进 px，芯边界 = S ± v×k，羽化随 v 收窄） */
   const strip = (angle: number, s: number): string =>
-    `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * ${K} - 0.5px),` +
-    ` transparent calc(${s}px - ${v} * ${K} + 0.5px) calc(${s}px + ${v} * ${K} - 0.5px),` +
-    ` #000 calc(${s}px + ${v} * ${K} + 0.5px))`
+    `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * ${K} - min(calc(${v} * 0.43305), 0.5px)),` +
+    ` transparent calc(${s}px - ${v} * ${K} + min(calc(${v} * 0.43305), 0.5px)) calc(${s}px + ${v} * ${K} - min(calc(${v} * 0.43305), 0.5px)),` +
+    ` #000 calc(${s}px + ${v} * ${K} + min(calc(${v} * 0.43305), 0.5px)))`
 
   it('常量口径：覆盖余量 1.05、边心距系数 ceil4(cos30°) = 0.8661（round2 的 0.87 会欠覆盖 0.4%）', () => {
     expect(HEXAGON_REVERSE_COVERAGE_FACTOR).toBe(1.05)
@@ -1465,9 +1475,9 @@ describe('HEXAGON 反向（三条透明芯条带 add，P3-11 补全）', () => {
   it('末帧零残留：to = 0，三条透明芯各自塌成过触发点的线（交集收缩为交叉点）', () => {
     const spec = getHexagonReverseRevealSpec(center, viewport)
     expect(spec.to).toBe(0)
-    // 结构保证：每条条带两端都是 #000（v=0 时芯塌线、两端实心相接；
-    // 触发点交叉处亚像素斜坡与 DIAMOND 同类容忍，预检末帧旧主题像素 = 0）
+    // 结构保证：每条条带两端都是 #000，v=0 时芯与羽化同时归零
     expect(spec.maskImage.match(/#000 /g)).toHaveLength(6)
+    expect(spec.maskImage).toContain(`min(calc(${v} * 0.43305), 0.5px)`)
   })
 })
 

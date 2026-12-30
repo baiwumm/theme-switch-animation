@@ -148,7 +148,7 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
 
     const css = styleNode()!.textContent!
     expect(css).toContain('@property --theme-switch-radius {\n  syntax: "<length>";')
-    expect(css).toContain('transparent calc(var(--theme-switch-radius) - 0.5px), #000 calc(var(--theme-switch-radius) + 0.5px)')
+    expect(css).toContain('transparent calc(var(--theme-switch-radius) - min(var(--theme-switch-radius), 0.5px)), #000 calc(var(--theme-switch-radius) + min(var(--theme-switch-radius), 0.5px))')
     expect(css).toContain('circle at 120px 60px')
     expect(css).toContain('mask-size: 100% 100%;')
     expect(css).toContain('mask-position: 0 0;')
@@ -272,7 +272,7 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
       options: { animationType: ThemeAnimationType.CLOCK_SWEEP, reverse: true },
     })
     const css = styleNode()!.textContent!
-    expect(css).toContain('conic-gradient(from 0deg at 120px 60px, transparent 0 calc(var(--theme-switch-sweep) - 12deg)')
+    expect(css).toContain('conic-gradient(from 0deg at 120px 60px, transparent 0 calc(var(--theme-switch-sweep) - min(var(--theme-switch-sweep), 12deg)), #000 calc(var(--theme-switch-sweep) - min(var(--theme-switch-sweep), 12deg)) var(--theme-switch-sweep), #000 var(--theme-switch-sweep) 360deg)')
     expect(css).toContain('--theme-switch-sweep: 372deg;')
     expect(css).toContain('--theme-switch-sweep: 0deg;')
   })
@@ -463,8 +463,8 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
     // 中心 (120, 60)：v0 = (680+540)/√2 = 862.67 → from = 905.8；L/2 = 494.97
     // S_A = 494.97 + (−280−240)×√2/2 = 127.27；S_B = 494.97 + (−280+240)×√2/2 = 466.69
     expect(reversed).toContain('@property --theme-switch-reveal')
-    expect(reversed).toContain('linear-gradient(135deg, #000 0 calc(127.27px - var(--theme-switch-reveal) - 0.5px)')
-    expect(reversed).toContain('linear-gradient(45deg, #000 0 calc(466.69px - var(--theme-switch-reveal) - 0.5px)')
+    expect(reversed).toContain('linear-gradient(135deg, #000 0 calc(127.27px - var(--theme-switch-reveal) - min(calc(var(--theme-switch-reveal) * 0.5), 0.5px))')
+    expect(reversed).toContain('linear-gradient(45deg, #000 0 calc(466.69px - var(--theme-switch-reveal) - min(calc(var(--theme-switch-reveal) * 0.5), 0.5px))')
     expect(reversed).toContain('mask-size: 100% 100%, 100% 100%;')
     expect(reversed).toContain('mask-repeat: no-repeat, no-repeat;')
     expect(reversed).toContain('--theme-switch-reveal: 905.8px;')
@@ -497,9 +497,9 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
 
     // 中心 (120, 60)：S = 540 / 133.92 / 618.9，needed = 618.9 → from = ×2.1 = 1299.68
     expect(reversed).toContain('@property --theme-switch-reveal')
-    expect(reversed).toContain('linear-gradient(0deg, #000 0 calc(540px - var(--theme-switch-reveal) * 0.5 - 0.5px)')
-    expect(reversed).toContain('linear-gradient(120deg, #000 0 calc(133.92px - var(--theme-switch-reveal) * 0.5 - 0.5px)')
-    expect(reversed).toContain('linear-gradient(240deg, #000 0 calc(618.9px - var(--theme-switch-reveal) * 0.5 - 0.5px)')
+    expect(reversed).toContain('linear-gradient(0deg, #000 0 calc(540px - var(--theme-switch-reveal) * 0.5 - min(calc(var(--theme-switch-reveal) * 0.25), 0.5px))')
+    expect(reversed).toContain('linear-gradient(120deg, #000 0 calc(133.92px - var(--theme-switch-reveal) * 0.5 - min(calc(var(--theme-switch-reveal) * 0.25), 0.5px))')
+    expect(reversed).toContain('linear-gradient(240deg, #000 0 calc(618.9px - var(--theme-switch-reveal) * 0.5 - min(calc(var(--theme-switch-reveal) * 0.25), 0.5px))')
     expect(reversed).toContain('mask-size: 100% 100%, 100% 100%, 100% 100%;')
     expect(reversed).toContain('mask-repeat: no-repeat, no-repeat, no-repeat;')
     expect(reversed).toContain('--theme-switch-reveal: 1299.68px;')
@@ -532,9 +532,9 @@ describe('runThemeTransition 动画路径（jsdom + 模拟 startViewTransition�
 
     // 中心 (120, 60)：S = 120 / 111.96 / 391.96，needed = 807.65 → from = ×1.05/0.8661 = 979.14
     expect(reversed).toContain('@property --theme-switch-reveal')
-    expect(reversed).toContain('linear-gradient(90deg, #000 0 calc(120px - var(--theme-switch-reveal) * 0.8661 - 0.5px)')
-    expect(reversed).toContain('linear-gradient(150deg, #000 0 calc(111.96px - var(--theme-switch-reveal) * 0.8661 - 0.5px)')
-    expect(reversed).toContain('linear-gradient(210deg, #000 0 calc(391.96px - var(--theme-switch-reveal) * 0.8661 - 0.5px)')
+    expect(reversed).toContain('linear-gradient(90deg, #000 0 calc(120px - var(--theme-switch-reveal) * 0.8661 - min(calc(var(--theme-switch-reveal) * 0.43305), 0.5px))')
+    expect(reversed).toContain('linear-gradient(150deg, #000 0 calc(111.96px - var(--theme-switch-reveal) * 0.8661 - min(calc(var(--theme-switch-reveal) * 0.43305), 0.5px))')
+    expect(reversed).toContain('linear-gradient(210deg, #000 0 calc(391.96px - var(--theme-switch-reveal) * 0.8661 - min(calc(var(--theme-switch-reveal) * 0.43305), 0.5px))')
     expect(reversed).toContain('mask-size: 100% 100%, 100% 100%, 100% 100%;')
     expect(reversed).toContain('mask-repeat: no-repeat, no-repeat, no-repeat;')
     expect(reversed).toContain('--theme-switch-reveal: 979.14px;')
