@@ -11,13 +11,15 @@
  * 在它眼里不属于「versionable 包变更」。所以可见文件口径由本文件自行维护，CLI 只用来校验条目格式。
  */
 
+import { parseChangesetFile } from '@changesets/parse'
+
 export const EXEMPT_PREFIXES = [
   '.changeset/', // 版本意图与配置本身
   '.github/', // CI、issue 模板、发布 workflow
   'docs/', // 活文档与归档（含中文 README：刻意放在 docs/ 以免 npm 误当包页 readme）
   'apps/docs/', // 文档站（静态导出，不进包）
   'playgrounds/', // 五个实机试验场（不进包）
-  'scripts/', // 验证 / 门禁 / 构建后处理脚本（不进包）
+  'scripts/', // 验证 / 门禁 / 文档脚本（不进包；发布产物脚本见下方显式集合）
   'assets/', // README 宣发截图（不进包）
 ]
 
@@ -41,8 +43,14 @@ export const EXEMPT_FILES = new Set([
   // 与文件头注释、README/AGENTS 及 requirements §9-13 的「可见改动」口径一致。
 ])
 
+/** postbuild 会把这里列出的脚本产物复制进发布目录 dist/，不能随 scripts/ 前缀整体豁免。 */
+export const PUBLISH_IMPACTING_SCRIPT_FILES = new Set([
+  'scripts/copy-nuxt-runtime.mjs',
+])
+
 /** @param {string} file */
 export function isExemptFile(file) {
+  if (PUBLISH_IMPACTING_SCRIPT_FILES.has(file)) return false
   return (
     EXEMPT_FILES.has(file) ||
     EXEMPT_PREFIXES.some((prefix) => file === prefix.slice(0, -1) || file.startsWith(prefix))
@@ -96,6 +104,9 @@ function compareSemver(a, b) {
  * @param {string | null} input.headVersion  HEAD 处根 package.json version
  * @param {string[]} [input.labels]
  * @param {string} [input.headRef]
+ * @param {boolean} [input.sameRepository]
+ * @param {Record<string, string>} [input.changesetContents]
+ * @param {string} [input.rootPackageName]
  * @returns {{ ok: boolean, code: string, message: string, visible: string[], addedChangesets: string[] }}
  */
 export function evaluateChangesetCoverage({
@@ -104,6 +115,9 @@ export function evaluateChangesetCoverage({
   headVersion,
   labels = [],
   headRef = '',
+  sameRepository = false,
+  changesetContents = {},
+  rootPackageName = 'theme-switch-animation',
 }) {
   /** @type {string[]} */
   const visiblePaths = []
@@ -126,7 +140,7 @@ export function evaluateChangesetCoverage({
     }
   }
 
-  if (headRef.startsWith('changeset-release/')) {
+  if (sameRepository && headRef.startsWith('changeset-release/')) {
     return {
       ok: true,
       code: 'release-branch',
@@ -171,6 +185,37 @@ export function evaluateChangesetCoverage({
       ok: false,
       code: 'missing-new-changeset',
       message: `检测到 ${visible.length} 个用户可见改动，但本 PR 相对 base 未新增任何 .changeset/*.md 条目（base 上已有的待消费条目不能抵扣后续 PR）`,
+      visible,
+      addedChangesets,
+    }
+  }
+
+  let hasRootRelease = false
+  for (const path of addedChangesets) {
+    let parsed
+    try {
+      const contents = changesetContents[path]
+      if (typeof contents !== 'string') throw new Error('缺少 HEAD 中的 changeset 内容')
+      parsed = parseChangesetFile(contents)
+    } catch (error) {
+      return {
+        ok: false,
+        code: 'invalid-changeset',
+        message: `新增 changeset ${path} 无法解析：${error instanceof Error ? error.message : String(error)}`,
+        visible,
+        addedChangesets,
+      }
+    }
+    if (parsed.releases.some((release) => release.name === rootPackageName && ['major', 'minor', 'patch'].includes(release.type))) {
+      hasRootRelease = true
+    }
+  }
+
+  if (!hasRootRelease) {
+    return {
+      ok: false,
+      code: 'missing-root-changeset',
+      message: `检测到 ${visible.length} 个用户可见改动，但新增 changeset 未声明根包 ${rootPackageName} 的 major / minor / patch 发布；私有包、空 frontmatter 与 none 不抵扣门禁`,
       visible,
       addedChangesets,
     }

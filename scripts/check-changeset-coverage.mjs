@@ -5,22 +5,23 @@
  * 判定口径（纯逻辑在 scripts/lib/changeset-coverage.mjs，单测覆盖）：
  * - 用户可见 = `git diff <merge-base>...HEAD` 里存在非豁免路径；`README.md`（随包发布）、根 `package.json`、
  *   `packages/**` 与 `tsup.config.ts`（产物形状）都算可见。
- * - 必须在本 PR 相对 merge-base **新增** `.changeset/*.md` 条目：main 上已攒批的待消费条目只服务它所属的
+ * - 必须在本 PR 相对 merge-base **新增** `.changeset/*.md` 条目，且至少一条声明根包
+ *   `theme-switch-animation` 的 major / minor / patch 发布；main 上已攒批的待消费条目只服务它所属的
  *   那次改动，不能被后续无条目 PR 反复借用。
- * - 自动豁免：纯豁免路径改动、`changeset:skip` 标签、`changeset-release/` 分支、以及 `changeset version`
+ * - 自动豁免：纯豁免路径改动、`changeset:skip` 标签、同仓库 `changeset-release/` 分支、以及 `changeset version`
  *   发版消费提交（删除 `.changeset/*.md` 且根包版本号严格提升）——支持发版 commit 放进普通聚合分支合入。
  * - 非豁免通过分支再跑 `changeset status --since=<base>` 校验本 PR 新增条目的 frontmatter 与包名可解析
  *   （注意：changesets v3.2 对 `packages/*` 这类 private 子包改动会因 `privatePackages.version=false`
  *   不把包变更算作 versionable，故不能用 `status` 单独替代上面的可见改动判定）。
  *
  * 用法：node scripts/check-changeset-coverage.mjs [--base origin/main]
- * 环境：PR_LABELS（逗号分隔）、GITHUB_HEAD_REF（分支名）。
+ * 环境：PR_LABELS（逗号分隔）、GITHUB_HEAD_REF（分支名）、PR_SAME_REPOSITORY（true/false）。
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { evaluateChangesetCoverage, parseNameStatus } from './lib/changeset-coverage.mjs'
+import { evaluateChangesetCoverage, isTopLevelChangeset, parseNameStatus } from './lib/changeset-coverage.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -41,6 +42,14 @@ function readRootVersion(ref) {
   }
 }
 
+function readRootPackageName(ref) {
+  try {
+    return JSON.parse(git(['show', `${ref}:package.json`])).name ?? null
+  } catch {
+    return null
+  }
+}
+
 function log(message) {
   console.log(`[changeset] ${message}`)
 }
@@ -48,6 +57,7 @@ function log(message) {
 const base = argValue('--base', 'origin/main')
 const labels = (process.env.PR_LABELS ?? '').split(',').map((label) => label.trim()).filter(Boolean)
 const headRef = process.env.GITHUB_HEAD_REF ?? ''
+const sameRepository = process.env.PR_SAME_REPOSITORY === 'true'
 
 let mergeBase
 try {
@@ -72,13 +82,26 @@ const result = evaluateChangesetCoverage({
   headVersion: readRootVersion('HEAD'),
   labels,
   headRef,
+  sameRepository,
+  changesetContents: Object.fromEntries(
+    changes
+      .filter((entry) => entry.status === 'A' && isTopLevelChangeset(entry.path))
+      .map((entry) => {
+        try {
+          return [entry.path, git(['show', `HEAD:${entry.path}`])]
+        } catch {
+          return [entry.path, '']
+        }
+      }),
+  ),
+  rootPackageName: readRootPackageName('HEAD') ?? 'theme-switch-animation',
 })
 
 if (!result.ok) {
   console.error(`[changeset] ${result.message}：`)
   for (const file of result.visible) console.error(`  - ${file}`)
   console.error('')
-  console.error('修复：本地跑 `pnpm changeset`（选 patch / minor，按 0.x 语义）生成条目后提交；')
+  console.error('修复：本地跑 `pnpm changeset`（选根包 theme-switch-animation 与 patch / minor，按 0.x 语义）生成条目后提交；')
   console.error('纯文档 / CI / 试验场 / 脚本变更本应自动跳过；仅依赖升级等无需发版的情况可在 PR 打 `changeset:skip` 标签')
   console.error('（打/撤标签会自动重跑本 job，理由请写进 PR 描述；若仅修改了 PR 描述文字，GitHub 不会自动重跑，需手动 rerun 或再推提交）。')
   process.exit(1)
