@@ -24,26 +24,32 @@ on:
     tags:
       - 'v*'
 
-permissions:
-  contents: write # 创建 GitHub Release
-  id-token: write # npm provenance（OIDC）
-
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Verify & Publish
+  verify:
+    name: Verify release
     runs-on: ubuntu-latest
-    # 不绑 GitHub Environment（与 vue3-okr-tree 对齐）：Trusted Publishing 走 OIDC、
-    # 本文件没有任何 secret，tag 推上去全自动发包，不经人工审批
+    # 验证 job 只读：tag 指向的提交尚未证明安全，不能在这里授予 OIDC 或仓库写权限。
+    permissions:
+      contents: read
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # 下面要判 tag 是否落在 main 上，需要 origin/main 可达
           fetch-depth: 0
+          persist-credentials: false
+
+      # 必须先验证 tag 再安装依赖：pnpm install 会执行允许的 lifecycle scripts，
+      # 不能把“尚未验证的 tag 代码”和发布凭据放在同一个 job 里。
+      - name: Verify tag matches version and sits on main
+        run: |
+          node -e "const p=require('./package.json');const t=process.env.GITHUB_REF_NAME.slice(1);if(p.version!==t){console.error('package.json version '+p.version+' != tag '+t);process.exit(1)}"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "tag 不在 origin/main 上，拒绝发布（避免把没进主干的代码发出去）"; exit 1; }
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         # 版本取自 package.json 的 packageManager 字段
@@ -56,17 +62,6 @@ jobs:
 
       - name: Install
         run: pnpm install --frozen-lockfile
-
-      # Trusted Publishing 要求 npm ≥ 11.5.1；setup-node 的 Node 22 自带 npm 10.x。
-      # 精确版本：OIDC / provenance 行为随 npm 小版本变化，别用 ^（审计 P2-03）
-      - name: Ensure npm supports Trusted Publishing
-        run: npm install -g npm@11.21.3
-
-      - name: Verify tag matches version and sits on main
-        run: |
-          node -e "const p=require('./package.json');const t=process.env.GITHUB_REF_NAME.slice(1);if(p.version!==t){console.error('package.json version '+p.version+' != tag '+t);process.exit(1)}"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
-            || { echo "tag 不在 origin/main 上，拒绝发布（避免把没进主干的代码发出去）"; exit 1; }
 
       # 还有未消费的 changeset 说明 `changeset version` 没跑，CHANGELOG 会缺本次叙事
       - name: Verify no unreleased changesets left
@@ -89,31 +84,13 @@ jobs:
           pnpm build
           pnpm verify:package
 
-      # 手动首发过的版本再推 tag 时跳过发布而不是撞 EPUBLISHCONFLICT——
-      # 后面的 gh release create 仍能把 GitHub Release 补上。
-      # npm view 查不存在的版本以非零码退出，误判方向安全：只会照常尝试发布并大声报错。
-      - name: Check whether this version is already on npm
-        id: npm_published
+      # 只把已构建、已校验的 tarball 与 release notes 交给发布 job；发布 job 不再安装
+      # 开发依赖，也不再执行仓库里的任何脚本。
+      - name: Pack release artifacts
         run: |
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::$NAME@$VERSION 已存在于 npm，跳过 publish"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Publish to npm (Trusted Publishing, no token)
-        if: steps.npm_published.outputs.exists == 'false'
-        run: npm publish --provenance --access public
-
-      # Release 正文取 CHANGELOG 里本版本的那一段（含破坏性说明与迁移写法）。
-      # 不用 --generate-notes：它靠合并的 PR 列表生成摘要，聚合 PR 常把多项改动压成一条，
-      # 结果只剩一行 compare 链接（0.2.0 首发时实测过）。取不到段落时退回自动生成，不让发布链路变红。
-      - name: Build release notes from CHANGELOG
-        id: notes
-        run: |
+          rm -rf .release-artifacts
+          mkdir -p .release-artifacts
+          npm pack --ignore-scripts --pack-destination .release-artifacts
           node -e '
             const fs = require("node:fs");
             const v = process.env.GITHUB_REF_NAME.replace(/^v/, "");
@@ -127,25 +104,91 @@ jobs:
               }
               body = lines.slice(start, end).join("\n").trim();
             }
+            fs.writeFileSync(".release-artifacts/release-notes.md", body ? body + "\n" : "");
+            const p = require("./package.json");
+            fs.writeFileSync(".release-artifacts/release-metadata.json", JSON.stringify({ name: p.name, version: p.version }));
             if (body) {
-              fs.writeFileSync("/tmp/release-notes.md", body + "\n");
               console.log("Release 正文取 CHANGELOG 的 " + v + " 段（" + body.split("\n").length + " 行）");
             } else {
-              console.log("::notice::CHANGELOG 没有 " + v + " 段，退回 --generate-notes");
+              console.log("::notice::CHANGELOG 没有 " + v + " 段，发布时退回 --generate-notes");
             }
           '
-          if [ -s /tmp/release-notes.md ]; then
-            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          (cd .release-artifacts && sha256sum *.tgz release-metadata.json release-notes.md > SHA256SUMS)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-artifacts
+          path: .release-artifacts/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish
+    needs: verify
+    runs-on: ubuntu-latest
+    # 不绑 GitHub Environment（与 vue3-okr-tree 对齐）：Trusted Publishing 走 OIDC、
+    # 本文件没有任何 secret，tag 推上去全自动发包，不经人工审批
+    permissions:
+      contents: write # 创建 GitHub Release
+      id-token: write # npm provenance（OIDC）
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-artifacts
+          path: .release-artifacts
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted Publishing 要求 npm ≥ 11.5.1。Node 24 自带满足要求的 npm，
+      # 不在持有 OIDC / contents:write 的 job 里再执行 `npm install -g`。
+      - name: Verify npm supports Trusted Publishing
+        run: |
+          NPM_VERSION=$(npm --version)
+          node -e 'const [major, minor] = process.argv[1].split(".").map(Number); if (major < 11 || (major === 11 && minor < 5)) process.exit(1)' "$NPM_VERSION"
+
+      - name: Verify release artifact
+        run: |
+          (cd .release-artifacts && sha256sum -c SHA256SUMS)
+          set -- .release-artifacts/*.tgz
+          [ "$#" -eq 1 ] || { echo "expected exactly one release tarball"; exit 1; }
+          TARBALL=$1
+          EXPECTED=".release-artifacts/theme-switch-animation-${GITHUB_REF_NAME#v}.tgz"
+          [ "$TARBALL" = "$EXPECTED" ] || { echo "$TARBALL != $EXPECTED"; exit 1; }
+          echo "TARBALL=$TARBALL" >> "$GITHUB_ENV"
+
+      # 手动首发过的版本再推 tag 时跳过发布而不是撞 EPUBLISHCONFLICT——
+      # 后面的 gh release create 仍能把 GitHub Release 补上。
+      # npm view 查不存在的版本以非零码退出，误判方向安全：只会照常尝试发布并大声报错。
+      - name: Check whether this version is already on npm
+        id: npm_published
+        run: |
+          NAME=$(node -p "require('./.release-artifacts/release-metadata.json').name")
+          VERSION=$(node -p "require('./.release-artifacts/release-metadata.json').version")
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$NAME@$VERSION 已存在于 npm，跳过 publish"
           else
-            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Publish to npm (Trusted Publishing, no token)
+        if: steps.npm_published.outputs.exists == 'false'
+        run: npm publish "$TARBALL" --provenance --access public --ignore-scripts
+
+      # Release 正文取 CHANGELOG 里本版本的那一段（含破坏性说明与迁移写法）。
+      # 不用 --generate-notes：它靠合并的 PR 列表生成摘要，聚合 PR 常把多项改动压成一条，
+      # 结果只剩一行 compare 链接（0.2.0 首发时实测过）。取不到段落时退回自动生成，不让发布链路变红。
       - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ "${{ steps.notes.outputs.has_notes }}" = "true" ]; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file /tmp/release-notes.md
+          if [ -s .release-artifacts/release-notes.md ]; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file .release-artifacts/release-notes.md
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
           fi
-        env:
-          GH_TOKEN: ${{ github.token }}
