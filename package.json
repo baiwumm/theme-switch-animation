@@ -122,6 +122,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
+    "@changesets/parse": "1.1.0",
     "@eslint/js": "^10.0.1",
     "@nuxt/kit": "^4.7.1",
     "@nuxt/schema": "^4.7.1",

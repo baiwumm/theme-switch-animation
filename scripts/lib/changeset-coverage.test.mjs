@@ -7,6 +7,8 @@ import {
 } from './changeset-coverage.mjs'
 
 const A_CS = { status: 'A', path: '.changeset/tidy-tigers-sing.md' }
+const ROOT_CHANGESET = '---\n"theme-switch-animation": patch\n---\n\nroot change\n'
+const PRIVATE_CHANGESET = '---\n"@theme-switch-animation/core": patch\n---\n\nprivate only\n'
 
 describe('changeset-coverage（P1-01 覆盖门禁判定口径）', () => {
   it('豁免面与可见面：tsup.config.ts 属可见，docs/playgrounds/scripts 与工程配置豁免', () => {
@@ -17,7 +19,10 @@ describe('changeset-coverage（P1-01 覆盖门禁判定口径）', () => {
     expect(isExemptFile('docs/requirements.md')).toBe(true)
     expect(isExemptFile('apps/docs/app/page.tsx')).toBe(true)
     expect(isExemptFile('playgrounds/vue/src/App.vue')).toBe(true)
+    expect(isExemptFile('scripts/copy-nuxt-runtime.mjs')).toBe(false)
     expect(isExemptFile('scripts/verify-package.mjs')).toBe(true)
+    expect(isExemptFile('scripts/build-font-subset.mjs')).toBe(true)
+    expect(isExemptFile('scripts/generate-doc-examples.mjs')).toBe(true)
     expect(isExemptFile('.github/workflows/ci.yml')).toBe(true)
     expect(isExemptFile('eslint.config.js')).toBe(true)
     expect(isExemptFile('pnpm-lock.yaml')).toBe(true)
@@ -44,11 +49,12 @@ describe('changeset-coverage（P1-01 覆盖门禁判定口径）', () => {
     expect(result.code).toBe('missing-new-changeset')
   })
 
-  it('新增顶层 changeset 后通过；修改/重命名旧条目不算新增', () => {
+  it('新增根包顶层 changeset 后通过；修改/重命名旧条目不算新增', () => {
     const pass = evaluateChangesetCoverage({
       changes: [{ status: 'M', path: 'packages/core/src/types.ts' }, A_CS],
       baseVersion: '0.8.0',
       headVersion: '0.8.0',
+      changesetContents: { [A_CS.path]: ROOT_CHANGESET },
     })
     expect(pass.ok).toBe(true)
     expect(pass.code).toBe('covered')
@@ -58,8 +64,55 @@ describe('changeset-coverage（P1-01 覆盖门禁判定口径）', () => {
       changes: [{ status: 'M', path: 'packages/core/src/types.ts' }, { status: 'M', path: '.changeset/old-entry.md' }],
       baseVersion: '0.8.0',
       headVersion: '0.8.0',
+      changesetContents: { '.changeset/old-entry.md': ROOT_CHANGESET },
     })
     expect(modifyOldOnly.ok).toBe(false)
+  })
+
+  it.each([
+    ['private-only', PRIVATE_CHANGESET, 'missing-root-changeset'],
+    ['root-none', '---\n"theme-switch-animation": none\n---\n\nno release\n', 'missing-root-changeset'],
+    ['empty-frontmatter', '---\n---\n\nempty\n', 'missing-root-changeset'],
+    ['malformed', 'not a changeset\n', 'invalid-changeset'],
+  ])('新增 %s changeset 不能替代根包发布声明', (_name, contents, code) => {
+    const result = evaluateChangesetCoverage({
+      changes: [{ status: 'M', path: 'packages/core/src/types.ts' }, A_CS],
+      baseVersion: '0.8.0',
+      headVersion: '0.8.0',
+      changesetContents: { [A_CS.path]: contents },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe(code)
+  })
+
+  it.each(['major', 'minor', 'patch'])('根包 %s changeset 满足覆盖要求', (type) => {
+    const result = evaluateChangesetCoverage({
+      changes: [{ status: 'M', path: 'packages/core/src/types.ts' }, A_CS],
+      baseVersion: '0.8.0',
+      headVersion: '0.8.0',
+      changesetContents: { [A_CS.path]: `---\n"theme-switch-animation": ${type}\n---\n\nroot change\n` },
+    })
+    expect(result.ok).toBe(true)
+    expect(result.code).toBe('covered')
+  })
+
+  it('copy-nuxt-runtime.mjs 会进入发布产物，必须可见且要求根包 changeset', () => {
+    const visibleOnly = evaluateChangesetCoverage({
+      changes: [{ status: 'M', path: 'scripts/copy-nuxt-runtime.mjs' }],
+      baseVersion: '0.8.0',
+      headVersion: '0.8.0',
+    })
+    expect(visibleOnly.visible).toEqual(['scripts/copy-nuxt-runtime.mjs'])
+    expect(visibleOnly.code).toBe('missing-new-changeset')
+
+    const covered = evaluateChangesetCoverage({
+      changes: [{ status: 'M', path: 'scripts/copy-nuxt-runtime.mjs' }, A_CS],
+      baseVersion: '0.8.0',
+      headVersion: '0.8.0',
+      changesetContents: { [A_CS.path]: ROOT_CHANGESET },
+    })
+    expect(covered.ok).toBe(true)
+    expect(covered.code).toBe('covered')
   })
 
   it('README.md、.changeset/ 目录配置变更不算有效条目；只改豁免路径自动通过', () => {
@@ -129,7 +182,7 @@ describe('changeset-coverage（P1-01 覆盖门禁判定口径）', () => {
     expect(fakeBump.ok).toBe(false)
   })
 
-  it('changeset:skip 标签与 changeset-release/* 分支保留豁免', () => {
+  it('changeset:skip 标签与同仓库 changeset-release/* 分支保留豁免', () => {
     const byLabel = evaluateChangesetCoverage({
       changes: [{ status: 'M', path: 'package.json' }],
       baseVersion: '0.8.0',
@@ -144,9 +197,36 @@ describe('changeset-coverage（P1-01 覆盖门禁判定口径）', () => {
       baseVersion: '0.8.0',
       headVersion: '0.9.0',
       headRef: 'changeset-release/0.9.0',
+      sameRepository: true,
     })
     expect(byBranch.ok).toBe(true)
     expect(byBranch.code).toBe('release-branch')
+
+    const forkBranch = evaluateChangesetCoverage({
+      changes: [{ status: 'M', path: 'package.json' }],
+      baseVersion: '0.8.0',
+      headVersion: '0.9.0',
+      headRef: 'changeset-release/0.9.0',
+      sameRepository: false,
+    })
+    expect(forkBranch.ok).toBe(false)
+
+    const missingProvenance = evaluateChangesetCoverage({
+      changes: [{ status: 'M', path: 'package.json' }],
+      baseVersion: '0.8.0',
+      headVersion: '0.9.0',
+      headRef: 'changeset-release/0.9.0',
+    })
+    expect(missingProvenance.ok).toBe(false)
+
+    const normalSameRepoBranch = evaluateChangesetCoverage({
+      changes: [{ status: 'M', path: 'package.json' }],
+      baseVersion: '0.8.0',
+      headVersion: '0.8.0',
+      headRef: 'feature/same-repo',
+      sameRepository: true,
+    })
+    expect(normalSameRepoBranch.ok).toBe(false)
   })
 
   it('parseNameStatus 解析 A/M/D 与 R100 行，兼容 CRLF 与空行', () => {

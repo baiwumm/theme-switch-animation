@@ -91,12 +91,15 @@ SQUARE / RECTANGLE / CIRCLE_BLUR / DIAMOND / TRIANGLE / HEXAGON，逐类观感�
   过滤里，单独为发版开 PR 再合一次 = 多镜像一次 `docs-release`、多一次文档站构建。
 - workflow 会校验：tag 在 origin/main 上、`package.json` version 与 tag 一致、`.changeset/` 无未消费条目。
 - **PR 门禁**（2026-12-24 起，2026-12-25 改为增量判定）：`ci.yml` 的 `changeset coverage` job 要求
-  用户可见改动带**本 PR 相对 merge-base 新增（`git diff --diff-filter=A`）的 `.changeset/*.md` 条目**——
+  用户可见改动带**本 PR 相对 merge-base 新增（`git diff --diff-filter=A`）且声明根包
+  `theme-switch-animation` major / minor / patch 的 `.changeset/*.md` 条目**——
   从 main 继承的存量 changeset 不抵扣（官方 `changeset status --since` 会把 `packages/*` 归给私有包而跳过，
-  故自研判定层 `scripts/lib/changeset-coverage.mjs` 不可替代）。豁免顺序：`changeset:skip` 标签 →
-  `changeset-release/` 分支 → 版本消费（有顶层 changeset 被删除 `D` 且根版本号严格提升）→ 纯豁免路径
-  （`docs/`、`apps/docs/`、`scripts/`、工程配置等，**`tsup.config.ts` 属用户可见构建配置不豁免**）。
-  判为 `covered` 后另跑 `changeset status --since=<base>` 校验条目 frontmatter 可解析。
+  故自研判定层 `scripts/lib/changeset-coverage.mjs` 不可替代）。新增条目由 `@changesets/parse`
+  从 `HEAD` 读取并解析；私有包、空 frontmatter、`none` 与格式错误都不能替代根包发布声明。
+  豁免顺序：`changeset:skip` 标签 → **同仓库** `changeset-release/` 分支 → 版本消费（有顶层 changeset
+  被删除 `D` 且根版本号严格提升）→ 纯豁免路径（`docs/`、`apps/docs/`、`scripts/`、工程配置等，
+  **`tsup.config.ts` 与 `scripts/copy-nuxt-runtime.mjs` 属用户可见构建配置不豁免**）。判为 `covered`
+  后另跑 `changeset status --since=<base>` 校验条目 frontmatter 可解析。
   PR `pull_request.types` 订阅了 `labeled` / `unlabeled` 使打/撤标签自动重跑，但**未订阅 `edited`**——
   仅修改 PR 描述补豁免理由不会自动重跑，需在 Actions 手动 rerun 或推送新 commit。
 - 发版后 npm 侧有约 2.5 分钟 packument 延迟，干净安装验版本要加 `--prefer-online`。

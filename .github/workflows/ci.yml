@@ -191,4 +191,5 @@ jobs:
         env:
           # 发版 PR / 仅依赖升级的 PR 用 `changeset:skip` 标签豁免，理由写进 PR 描述
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: node scripts/check-changeset-coverage.mjs --base "origin/${{ github.base_ref }}"
