@@ -46,10 +46,16 @@ jobs:
         with:
           # 强推镜像需要完整历史才能让 GITHUB_TOKEN 走 fast path 之外的路径也稳定
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Mirror main onto the watched release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git push --force origin "HEAD:refs/heads/docs-release"
+          # 只在 push 命令的 HTTP header 中注入 token，避免 checkout 凭证在整个 job 中持久化。
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" \
+            push --force origin "HEAD:refs/heads/docs-release"
           echo "docs-release 已指向 ${GITHUB_SHA}，EdgeOne 会从这条分支构建"
