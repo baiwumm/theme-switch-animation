@@ -403,6 +403,18 @@ Svelte 4（及 Svelte 5.0–5.28）：
 
 ## 10. 修订记录
 
+### v1.38（2026-12-31 全面审计整改，未发版）
+
+1. **审计结论与分批修复边界**：2026-12-30 对发布产物、core/适配层、CI/发布链路、依赖与实机验收做全面审计，确认 5 项需修复问题：M1 开发/构建链 `pnpm audit` 的 15 个 high 依赖告警；M2 reverse 终帧像素证据未覆盖首帧、CLOCK_SWEEP reverse 首帧方向错误且判定层只读红色通道；M3 `test:acceptance` 可由固定端口上的静态假页面骗过全部 8 支脚本。按“先复现、再独立分支修复、PR 检查通过后合并”执行；不新增动画类型、不改公开 API、不发版。
+
+2. **M1 依赖 override 收敛与双口径审计**：`pnpm-workspace.yaml` 将 `tar@7` 收敛到 `^8.2.3`、`node-forge@1` 收敛到 `^1.5.0`、`minimatch@11` 收敛到 `^11.0.25`，锁文件实际解析为 tar 8.2.3 / node-forge 1.6.0 / minimatch 11.0.30。修复前 `pnpm audit --json` 为 15 high / 0 critical，覆盖 esbuild、flat-cache、glob、ip、js-yaml、minimatch、node-forge、tar 等开发/构建链；发布 tarball 依赖口径 `pnpm audit --prod --json` 为 0。修复后完整审计与 `--prod` 审计均为 0。保留最小改动 override 而非无依据全量升级，避免扩大回归面。
+
+3. **M2 reverse 首尾帧取证与 CLOCK_SWEEP 修正**：`CLOCK_SWEEP` reverse 的 conic 梯度改为 `transparent 0 calc(v - min(v,12deg)), #000 calc(v - min(v,12deg)) v, #000 v 360deg`，确保 `v=372deg` 首帧新层全隐藏、`v=0deg` 终帧新层全可见。新增 `scripts/verify-reverse-terminal.mjs` 与判定层 `scripts/lib/reverse-terminal-scenario.mjs`，11 类 reverse + 11 类正向对照，并补 CIRCLE / DIAMOND 大视口与偏心触发点；每个场景强制检查 t=0 整屏 `minAlpha===0`、t=1 与结算后 `minAlpha===1`。像素判定从单红色通道改为三通道极值（`fromDark=false` 取 `max(R,G,B)`，`fromDark=true` 取 `255-min(R,G,B)`），并补青色/红色非灰度反例，避免异常颜色被当成纯新主题。Playwright 导入、Chrome 关闭与 HTTP server 清理纳入 `try/finally`。本机 Chromium 26 场景全过，CI `browser evidence (chromium)` 同步执行。
+
+4. **M3 CDP 验收 fail-closed 与一键自包含 runner**：修复前用静态假页面伪造 `.switch-button`、`data-theme-state`、主题按钮、localStorage 与 `document.startViewTransition`，8 支 CDP 脚本全部假绿，证明固定端口 + DOM 探针不能证明真实 playground。新增 `scripts/run-cdp-acceptance.mjs` 与 `scripts/lib/acceptance-target.mjs`：每轮生成随机 `ACCEPTANCE_BUILD_ID`，构建前向四个 playground 的 `public` 写入临时 marker，动态端口构建/启动 Next、Vue、Svelte、Nuxt 与本机 headless Chrome，按序执行 8 支脚本并可靠清理进程树、profile 与 marker。`scripts/cdp-lib.mjs` 新增 `waitForRuntimeValue` / `assertAcceptanceTarget` / `waitForAcceptanceReady`，要求页面 origin、marker 的 app/buildId 与 DOM readiness 同时匹配；缺少 marker、旧 buildId 或静态假页面一律失败。CDP `send` 对 error/超时拒绝，空 `WebSocket` 不再产生 `undefined.result` 二次异常；`navigatePage` / `reloadPage` 必须等待主 frame 的 `loaderId` 变化，避免导航失败或同页刷新后立刻读到旧 document 而假红/假绿。playgrounds 只新增稳定 `data-theme-state` 状态属性，不改变视觉结构。
+
+5. **验收口径**：根门禁 `pnpm lint` / `typecheck` / `test` / `build`、`pnpm verify:package`、四 playground typecheck、M1 双口径 audit、M2 26 场景首尾帧证据与 M3 完整 `pnpm test:acceptance` 均须通过后合并；历史 `docs/archive/` 报告与既有修订条目不改写。WebKit 实机仍以仓库既有 `PW_DIR` 矩阵为准，不把本机缺少 Playwright WebKit 可执行文件记成通过。
+
 ### v1.37（2026-12-25 发版后治理收口）
 
 1. **0.9.0 已发布事实与历史标题口径说明**：本批治理启动前，**`theme-switch-animation@0.9.0` 已完成正式发版与全链路核验**——内容 PR #45（merge commit `1cdb730`）与发版 PR #46（merge commit `2b6dc1775abdbb65b53bad26014193b0b795f6eb`）均走 PR + 全绿检查合入 `main`；轻量 tag `v0.9.0` 指向 `2b6dc17`；`release.yml` run `51765438910` 成功执行 OIDC `npm publish --provenance --access public`（Sigstore 透明日志 `logIndex=4582862346`），npm 官方 registry `dist-tags.latest = "0.9.0"` 且带 `https://slsa.dev/provenance/v1` provenance，GitHub Release `v0.9.0` 由 workflow 自动创建（非草稿）；全新临时目录从官方源安装 `theme-switch-animation@0.9.0` 冒烟通过（21 个 tarball 文件、英文 README 哈希一致、5 个子路径可解析，并在安装产物上复算模糊圆末帧实心半径 ≥ 最远角距离）。按「历史条目原文不改写」规则，下方 `v1.34`–`v1.36` 标题中的「未发版」字样保持当时快照原样，以本条与文末页脚为准。发版后需求方批准一并完成两项治理后续建议（① 文档站字体 URL 内容哈希治理；② `main` 必需检查补上 `changeset coverage` 与 `browser evidence (chromium)`），仓库外 quarantine 旧目录清理不在本次范围内；本轮不改 npm 包内容、不 bump 版本、不发新 npm 版本。

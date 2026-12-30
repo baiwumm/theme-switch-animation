@@ -123,7 +123,13 @@
 </script>
 
 <div class="switch-card">
-  <button {@attach attachTrigger} class="switch-button" data-animation-type={animationType} onclick={toggleTheme}>
+  <button
+    {@attach attachTrigger}
+    class="switch-button"
+    data-animation-type={animationType}
+    data-theme-state={$isDark ? 'dark' : 'light'}
+    onclick={toggleTheme}
+  >
     <strong>{label}</strong>
     <span class="hint">{hint}</span>
     <span class="state">{$isDark ? '🌙 切到亮色' : '☀️ 切到暗色'}</span>

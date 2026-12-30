@@ -5,22 +5,25 @@
  *
  * 前置与启动方式同 scripts/cdp-measure.mjs，或运行 `pnpm test:acceptance`。
  */
-import { connectPage, sleep } from './cdp-lib.mjs'
+import { connectPage, navigatePage, reloadPage, sleep, waitForAcceptanceReady } from './cdp-lib.mjs'
+
+const PAGE_URL = process.env.ACCEPTANCE_NEXT_URL ?? process.env.ACCEPTANCE_URL ?? 'http://127.0.0.1:5222/'
 
 const ws = await connectPage()
 await ws.send('Page.enable')
 await ws.send('Runtime.enable')
-await ws.send('Page.navigate', { url: process.env.ACCEPTANCE_URL ?? 'http://127.0.0.1:5222/' })
-await sleep(6000)
-await ws.send('Runtime.evaluate', { expression: "localStorage.setItem('theme','dark'); location.reload()", returnByValue: true })
-await sleep(5000)
+await navigatePage(ws, PAGE_URL)
+await waitForAcceptanceReady(ws, { app: 'next', url: PAGE_URL })
+await ws.send('Runtime.evaluate', { expression: "localStorage.setItem('theme','dark')", returnByValue: true })
+await reloadPage(ws)
+await waitForAcceptanceReady(ws, { app: 'next', url: PAGE_URL })
 
 async function snapshot() {
   const { result } = await ws.send('Runtime.evaluate', {
     expression: `JSON.stringify({
       stored: localStorage.getItem('theme'),
       cls: document.documentElement.className,
-      btn: document.querySelector('.switch-button .state')?.textContent,
+      btn: document.querySelector('.switch-button')?.dataset.themeState,
     })`,
     returnByValue: true,
   })
@@ -29,13 +32,13 @@ async function snapshot() {
 
 const s = await snapshot()
 console.log('dark 存储加载后:', JSON.stringify(s))
-const darkOk = s.stored === 'dark' && s.cls.includes('dark') && s.btn?.includes('🌙')
+const darkOk = s.stored === 'dark' && s.cls.includes('dark') && s.btn === 'dark'
 
 await ws.send('Runtime.evaluate', { expression: `document.querySelectorAll('.switch-button')[0].click()`, returnByValue: true })
 await sleep(2000)
 const t = await snapshot()
 console.log('点击切回 light 后:', JSON.stringify(t))
-const lightOk = t.stored === 'light' && !t.cls.includes('dark') && t.btn?.includes('☀️')
+const lightOk = t.stored === 'light' && !t.cls.includes('dark') && t.btn === 'light'
 
 ws.close()
 if (!darkOk) {

@@ -109,7 +109,13 @@ const setTrigger = (el: unknown) => {
 
 <template>
   <div class="switch-card">
-    <button :ref="setTrigger" class="switch-button" :data-animation-type="animationType" @click="toggleTheme">
+    <button
+      :ref="setTrigger"
+      class="switch-button"
+      :data-animation-type="animationType"
+      :data-theme-state="isDark ? 'dark' : 'light'"
+      @click="toggleTheme"
+    >
       <strong>{{ props.label }}</strong>
       <span class="hint">{{ props.hint }}</span>
       <span class="state">{{ isDark ? '🌙 切到亮色' : '☀️ 切到暗色' }}</span>
