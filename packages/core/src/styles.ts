@@ -70,7 +70,7 @@ function buildHoleAnimationCSS(hole: CircleHoleGeometry, duration: number, easin
   }
 }
 ::view-transition-new(root) {
-  mask-image: radial-gradient(circle at ${hole.cx}px ${hole.cy}px, transparent calc(var(${HOLE_RADIUS_VAR}) - 0.5px), #000 calc(var(${HOLE_RADIUS_VAR}) + 0.5px));
+  mask-image: radial-gradient(circle at ${hole.cx}px ${hole.cy}px, transparent calc(var(${HOLE_RADIUS_VAR}) - min(var(${HOLE_RADIUS_VAR}), 0.5px)), #000 calc(var(${HOLE_RADIUS_VAR}) + min(var(${HOLE_RADIUS_VAR}), 0.5px)));
   mask-size: 100% 100%;
   mask-position: 0 0;
   mask-repeat: no-repeat;

@@ -6,9 +6,9 @@
  *
  * 建议对 production 构建运行（`next build` + `next start --port 5222`）：
  * headless 浏览器 + `next dev` 组合下水合可能无法完成（HMR socket 受限），错误捕获会变成空转。
- * 无头 Chromium 以 `--remote-debugging-port=19222` 启动；或运行 `pnpm test:acceptance`。
+ * 推荐运行 `pnpm test:acceptance`：入口会使用 production 构建、动态端口与本轮 marker。
  */
-import { CDP_PORT, PAGE_URL, connectPage, sleep } from './cdp-lib.mjs'
+import { CDP_PORT, PAGE_URL, connectPage, navigatePage, reloadPage, waitForAcceptanceReady } from './cdp-lib.mjs'
 
 const ws = await connectPage(CDP_PORT)
 const consoleErrors = []
@@ -29,15 +29,14 @@ await ws.send('Runtime.enable')
 const results = []
 for (const stored of ['dark', 'light']) {
   consoleErrors.length = 0
-  // 首次导航兼作按需编译（dev 模式），多等一会
-  await ws.send('Page.navigate', { url: PAGE_URL })
-  await sleep(6000)
+  await navigatePage(ws, PAGE_URL)
+  await waitForAcceptanceReady(ws, { app: 'next', url: PAGE_URL })
   await ws.send('Runtime.evaluate', {
     expression: `localStorage.setItem('theme', '${stored}')`,
     returnByValue: true,
   })
-  await ws.send('Page.reload')
-  await sleep(4000)
+  await reloadPage(ws)
+  await waitForAcceptanceReady(ws, { app: 'next', url: PAGE_URL })
 
   const { result } = await ws.send('Runtime.evaluate', {
     expression: 'JSON.stringify(window.__errs || [])',

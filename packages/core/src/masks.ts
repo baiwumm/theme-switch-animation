@@ -688,9 +688,9 @@ export function getPanelReverseMaskSpec(
  * v0 = 四角 (|dx| + |dy|)/√2 的最大值——菱形洞盖住视口的充要条件
  * （max(|dx+dy|, |dx−dy|)/√2 = (|dx|+|dy|)/√2，轴对齐情形的恒等式）。
  * from = 1.05 × v0（同 SQUARE_COVERAGE_MARGIN 口径，防首帧角落漏光）、to = 0。
- * ±0.5px 斜坡是洞边抗锯齿（同 CIRCLE reverse）；v→0 时两带各留一条亚像素 dip 线、
- * 仅在触发点交叉处留 ~1px 半透明点——与 CIRCLE reverse 中心像素同类容忍
- * （6400 点网格探针不可见，末帧 6400/6400 实测）。
+ * 羽化宽度随 v 收窄到 0（`min(v/2, 0.5px)`），而不是固定 ±0.5px：后者在 v=0 时
+ * 会让透明芯的两个 stop 交叉，CSS 单调化后仍留下一条亚像素 dip 线。现在 v=0 时
+ * 四个 stop 全部重合，透明芯退化为零宽，末帧不会在触发点留下旧主题像素。
  */
 export const DIAMOND_REVERSE_COVERAGE_FACTOR = 1.05
 
@@ -706,14 +706,15 @@ export function getDiamondReverseRevealSpec(center: Point, viewport: Size): Reve
   const from = roundTo(v0 * DIAMOND_REVERSE_COVERAGE_FACTOR, 2)
   const lineHalf = roundTo(((viewport.width + viewport.height) * r2) / 2, 2)
   const v = `var(${REVEAL_VAR})`
+  const feather = `min(calc(${v} * 0.5), 0.5px)`
   const strip = (angle: number): string => {
     const ux = Math.sin((angle * Math.PI) / 180)
     const uy = -Math.cos((angle * Math.PI) / 180)
     const s = roundTo(lineHalf + (center.x - viewport.width / 2) * ux + (center.y - viewport.height / 2) * uy, 2)
     return (
-      `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} - 0.5px),` +
-      ` transparent calc(${s}px - ${v} + 0.5px) calc(${s}px + ${v} - 0.5px),` +
-      ` #000 calc(${s}px + ${v} + 0.5px))`
+      `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} - ${feather}),` +
+      ` transparent calc(${s}px - ${v} + ${feather}) calc(${s}px + ${v} - ${feather}),` +
+      ` #000 calc(${s}px + ${v} + ${feather}))`
     )
   }
   return {
@@ -734,13 +735,13 @@ export function getDiamondReverseRevealSpec(center: Point, viewport: Size): Reve
  *
  * 轴取 0° / 120° / 240°：三条内法向正好对应顶点朝上等边三角形的三条边（顶点极角
  * −90 / 30 / 150，与正向 `TRIANGLE_MASK_IMAGE` 朝向一致），且三者之和为零向量——
- * v→0 时三条透明半平面的交集因此为空，末帧零残留（仅在触发点交叉处留亚像素半透明点，
- * 与 DIAMOND / CIRCLE reverse 的中心像素同类容忍；预检 18 帧 × 两档 dsf 末帧旧主题像素 = 0）。
+ * v→0 时三条透明半平面的交集因此为空；羽化宽度也随 v 收窄到 0，避免固定斜坡在
+ * 触发点交叉出残影（末帧像素取证见 requirements §10 的 reverse 终帧修正记录）。
  *
  * 几何常量（烘进 stop 的 px）：渐变线过视口中心、长 L = |W·sinA| + |H·cosA|，点 p 的渐变
  * 位置 = L/2 + (p − 视口中心)·u（u = (sinA, −cosA)）；层边界钉在触发点沿 −u 侧推内切半径
  * a = v/2 处（等边三角形内切半径 = 外接圆的一半，与正向 `TRIANGLE_CIRCUMRADIUS_FACTOR`
- * 的 2 倍关系同源）。±0.5px 斜坡是洞边抗锯齿，同 DIAMOND——不用 `SHAPE_REVERSE_FEATHER_PX`
+ * 的 2 倍关系同源）。羽化宽度取 `min(v×k/2, 0.5px)`，不用 `SHAPE_REVERSE_FEATHER_PX`
  * （24px 软边在 120° 顶点处会互相吃掉，且与 DIAMOND 观感不一致）。
  *
  * from 推导（最容易写错的地方，预检踩过）：洞盖满视口的充要条件是每条边的法向偏移
@@ -765,6 +766,13 @@ export const TRIANGLE_REVERSE_INRADIUS_FACTOR = 0.5
 /** 顶点朝上等边三角形三条边的内法向（CSS 角度，0deg 朝上） */
 const TRIANGLE_REVERSE_EDGE_NORMALS = [0, 120, 240]
 
+/**
+ * 末帧三条边同时穿过触发点时，像素中心恰好落在边界上仍会被 transparent 命中。
+ * 给透明芯一个不可见的 1px 内缩，让三半平面的交集在终帧严格为空；
+ * 0.01px 仍会被 view-transition 伪元素的栅格化在轴心留下约 0.58 alpha 的旧主题像素。
+ */
+const TRIANGLE_REVERSE_TERMINAL_BIAS_PX = 1
+
 export function getTriangleReverseRevealSpec(center: Point, viewport: Size): RevealMaskSpec {
   const { width, height } = viewport
   const k = TRIANGLE_REVERSE_INRADIUS_FACTOR
@@ -781,13 +789,14 @@ export function getTriangleReverseRevealSpec(center: Point, viewport: Size): Rev
   )
   const from = roundTo((needed * TRIANGLE_REVERSE_COVERAGE_FACTOR) / k, 2)
   const v = `var(${REVEAL_VAR})`
+  const feather = `min(calc(${v} * ${k / 2}), 0.5px)`
   // 半平面层：S = L/2 + (触发点 − 视口中心)·u 烘进 px 常量；边界 = S − v×k，±0.5px 斜坡
   const halfPlane = ({ angle, ux, uy }: { angle: number; ux: number; uy: number }): string => {
     const lineHalf = (Math.abs(width * ux) + Math.abs(height * uy)) / 2
     const s = roundTo(lineHalf + (center.x - width / 2) * ux + (center.y - height / 2) * uy, 2)
     return (
-      `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * 0.5 - 0.5px),` +
-      ` transparent calc(${s}px - ${v} * 0.5 + 0.5px))`
+      `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * ${k} - ${feather}),` +
+      ` transparent calc(${s}px - ${v} * ${k} + ${feather} + ${TRIANGLE_REVERSE_TERMINAL_BIAS_PX}px))`
     )
   }
   return {
@@ -810,9 +819,8 @@ export function getTriangleReverseRevealSpec(center: Point, viewport: Size): Rev
  * 几何常量（烘进 stop 的 px）：与 TRIANGLE 反向同式，`S = L/2 + (触发点 − 视口中心)·u`、
  * `L = |W·sinA| + |H·cosA|`；条带半宽 = 内切半径 a = cos30° × v，**k 用 `ceil4` 向上取**
  * （0.8661）：round2 的 0.87 会让内切半径小 0.4%（v=1048 时 4.2px），吃掉覆盖余量。
- * ±0.5px 斜坡同 DIAMOND；v→0 时三条透明芯各自塌成过触发点的一条线，交集收缩为
- * 触发点交叉处的亚像素点——与 DIAMOND 的 dip 线同类容忍（预检 18 帧 × 两档 dsf 末帧
- * 旧主题像素 = 0）。
+ * 羽化宽度随 v 收窄到 0（`min(v×k/2, 0.5px)`），同 DIAMOND；v→0 时三条透明芯各自
+ * 塌成过触发点的零宽线，交集收缩为触发点，末帧不留旧主题像素。
  *
  * from 推导：条带是**双侧**约束（透明 ⇔ |(p−c)·u| < v·k），与 TRIANGLE 半平面的单侧
  * `−(p−c)·u` 不同，needed 必须取**绝对值**的最大值——
@@ -850,14 +858,15 @@ export function getHexagonReverseRevealSpec(center: Point, viewport: Size): Reve
   )
   const from = roundTo((needed * HEXAGON_REVERSE_COVERAGE_FACTOR) / k, 2)
   const v = `var(${REVEAL_VAR})`
+  const feather = `min(calc(${v} * ${k / 2}), 0.5px)`
   // 透明芯条带层：S = L/2 + (触发点 − 视口中心)·u 烘进 px 常量；芯边界 = S ± v×k，±0.5px 斜坡
   const strip = ({ angle, ux, uy }: { angle: number; ux: number; uy: number }): string => {
     const lineHalf = (Math.abs(width * ux) + Math.abs(height * uy)) / 2
     const s = roundTo(lineHalf + (center.x - width / 2) * ux + (center.y - height / 2) * uy, 2)
     return (
-      `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * ${k} - 0.5px),` +
-      ` transparent calc(${s}px - ${v} * ${k} + 0.5px) calc(${s}px + ${v} * ${k} - 0.5px),` +
-      ` #000 calc(${s}px + ${v} * ${k} + 0.5px))`
+      `linear-gradient(${angle}deg, #000 0 calc(${s}px - ${v} * ${k} - ${feather}),` +
+      ` transparent calc(${s}px - ${v} * ${k} + ${feather}) calc(${s}px + ${v} * ${k} - ${feather}),` +
+      ` #000 calc(${s}px + ${v} * ${k} + ${feather}))`
     )
   }
   return {
@@ -1199,9 +1208,10 @@ export function getFanReverseRevealSpec(center: Point, bladeCount: number): Reve
  * 观感上等于当初搁置的"顺 / 逆时针"参数——补集扇形 `[v, 360]` 的边界随 v 从
  * 372 收到 0 就是逆时针转的，所以不必再单开一个方向选项。
  *
- * 12° 软尾跟着镜像到内缘（`transparent 0 calc(v - 12deg), #000 v`）。终点取 0 即可：
- * 届时 `transparent` 段的两个端点都塌到 0deg、`#000` 同点接手，末帧零残留
- * （反向的 `from` 用正向的 `to = 360 + 尾宽` 没有浪费——conic 覆盖的是角度不是面积）。
+ * 12° 软尾跟着镜像到内缘，但尾宽随 v 收窄到 0（`min(v, 12deg)`）。区间显式拆成
+ * `transparent [0, v-tail] / #000 [v-tail, v] / #000 [v, 360]`：v=372 时透明段覆盖
+ * 整周，首帧旧主题全可见；v=0 时透明段与软尾一起归零，末帧 #000 覆盖整周。
+ * 反向的 `from` 用正向的 `to = 360 + 尾宽` 没有浪费——conic 覆盖的是角度不是面积。
  */
 export function getClockSweepReverseRevealSpec(center: Point): RevealMaskSpec {
   const v = `var(${SWEEP_VAR})`
@@ -1210,7 +1220,8 @@ export function getClockSweepReverseRevealSpec(center: Point): RevealMaskSpec {
     to: 0,
     maskImage:
       `conic-gradient(from 0deg at ${conicAt(center)}, ` +
-      `transparent 0 calc(${v} - ${CLOCK_SWEEP_TAIL_DEG}deg), #000 ${v})`,
+      `transparent 0 calc(${v} - min(${v}, ${CLOCK_SWEEP_TAIL_DEG}deg)), ` +
+      `#000 calc(${v} - min(${v}, ${CLOCK_SWEEP_TAIL_DEG}deg)) ${v}, #000 ${v} 360deg)`,
     maskSize: '100% 100%',
     maskRepeat: 'no-repeat',
     varName: SWEEP_VAR,

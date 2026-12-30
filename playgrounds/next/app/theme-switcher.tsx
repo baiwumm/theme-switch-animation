@@ -172,7 +172,13 @@ function ThemeButton({
   })
   return (
     <div className="switch-card">
-      <button ref={ref} className="switch-button" data-animation-type={animationType} onClick={toggleTheme}>
+      <button
+        ref={ref}
+        className="switch-button"
+        data-animation-type={animationType}
+        data-theme-state={mounted ? (isDark ? 'dark' : 'light') : undefined}
+        onClick={toggleTheme}
+      >
         <strong>{label}</strong>
         <span className="hint">{hint}</span>
         <span className="state">{mounted ? (isDark ? '🌙 切到亮色' : '☀️ 切到暗色') : '🌗 切换主题'}</span>

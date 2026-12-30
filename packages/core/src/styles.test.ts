@@ -149,7 +149,7 @@ describe('buildAnimationCSS（CIRCLE + reverse：新层反向蒙版「洞」）'
     expect(css).toContain(`${HOLE_RADIUS_VAR}: 0px;`)
     // 蒙版挂新层、盒子静止、无 z-index
     const block = blockOf(css, '::view-transition-new(root)')
-    expect(block).toContain('mask-image: radial-gradient(circle at 120px 60px, transparent calc(var(--theme-switch-radius) - 0.5px), #000 calc(var(--theme-switch-radius) + 0.5px));')
+    expect(block).toContain('mask-image: radial-gradient(circle at 120px 60px, transparent calc(var(--theme-switch-radius) - min(var(--theme-switch-radius), 0.5px)), #000 calc(var(--theme-switch-radius) + min(var(--theme-switch-radius), 0.5px)));')
     expect(block).toContain('mask-size: 100% 100%;')
     expect(block).toContain('mask-position: 0 0;')
     expect(css).not.toContain('z-index')

@@ -3,17 +3,17 @@
  * 每个按钮各自声明不同动画类型（data-animation-type），逐个点击后注入的 @keyframes 名
  * 必须与按钮类型匹配——防止"所有按钮都播同一个动画"（共享单实例的缺陷）。
  * 按钮清单从 DOM 读取（data-animation-type），新增动画类型时无需改本脚本。
- * 前置：playgrounds/nuxt `nuxt build` + `node .output/server/index.mjs`（3000）；无头 Chromium 19222。
+ * 推荐运行 `pnpm test:acceptance`：入口会构建 Nuxt playground、分配动态端口并启动 Chrome。
  */
-import { CDP_PORT, connectPage, sleep } from './cdp-lib.mjs'
+import { CDP_PORT, connectPage, navigatePage, sleep, waitForAcceptanceReady, waitForRuntimeValue } from './cdp-lib.mjs'
 
 const PAGE_URL = process.env.ACCEPTANCE_NUXT_URL ?? 'http://127.0.0.1:3000/'
 
 const ws = await connectPage(CDP_PORT)
 await ws.send('Page.enable')
 await ws.send('Runtime.enable')
-await ws.send('Page.navigate', { url: PAGE_URL })
-await sleep(6000)
+  await navigatePage(ws, PAGE_URL)
+await waitForAcceptanceReady(ws, { app: 'nuxt', url: PAGE_URL, selector: '.switch-button[data-animation-type]' })
 
 const count = await ws.send('Runtime.evaluate', {
   expression: `document.querySelectorAll('.switch-button[data-animation-type]').length`,
@@ -31,8 +31,17 @@ for (let i = 0; i < total; i++) {
     expression: `document.querySelectorAll('.switch-button[data-animation-type]')[${i}].click()`,
     returnByValue: true,
   })
-  // 等转场开始、样式注入完成
-  await sleep(200)
+  // 等转场开始、样式注入完成；轮询真实 DOM，而不是固定睡 200ms。
+  await waitForRuntimeValue(
+    ws,
+    `(() => {
+      const btn = document.querySelectorAll('.switch-button[data-animation-type]')[${i}]
+      const style = document.getElementById('theme-switch-animation')
+      const css = style ? style.textContent : ''
+      return css.includes('@keyframes theme-switch-' + btn.dataset.animationType)
+    })()`,
+    { timeoutMs: 5000, description: `${i} keyframes injection` },
+  )
   const probe = await ws.send('Runtime.evaluate', {
     expression: `(() => {
       const btn = document.querySelectorAll('.switch-button[data-animation-type]')[${i}]

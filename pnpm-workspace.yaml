@@ -30,13 +30,14 @@ trustPolicy: no-downgrade
 # 只匹配 13.x 请求，不动 glob@2/3/4 这类老包。
 overrides:
   'glob@13': ^14.0.2
-  # @mapbox/node-pre-gyp 仍钉 tar 7；跨 major 抬到 8 以覆盖剩余安全告警。
-  'tar@7': ^8.0.0
+  # @mapbox/node-pre-gyp 仍钉 tar 7；跨 major 抬到 8.2.3 以覆盖剩余安全告警。
+  'tar@7': ^8.2.3
   # 2026-12-05 Dependabot 刷新出的构建期告警，补丁级或同 major 修复。
   'cross-spawn@7': ^7.1.2
-  'minimatch@10': ^11.0.10
-  'minimatch@11': ^11.0.10
-  'node-forge@1': ^1.4.4
+  'minimatch@10': ^11.0.25
+  'minimatch@11': ^11.0.25
+  # 2026-12-30 审计：1.4.4 仍有 9 条 high（签名伪造 / 口令哈希 / RSA 密钥解析），修复版 1.5.0。
+  'node-forge@1': ^1.5.0
   'terser@5': ^5.51.4
   # 2026-12-17 Dependabot #218：semver 6.x ReDoS（< 6.3.2），纸面范围已含修复版但锁文件仍钉 6.3.1。
   'semver@6': ^6.3.2
