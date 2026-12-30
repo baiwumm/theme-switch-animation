@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { judgeBlurCoverage } from './evidence-judge.mjs'
+import { judgeBlurCoverage, judgeReverseTerminalCoverage } from './evidence-judge.mjs'
 
 // P1-03 把“末帧是否真的全实心”的判定从浏览器脚本里拆出来，就是为了让这些分寸有单测：
 // 判据一旦被改宽松（例如把 === 1 换成 >= 0.99），真实的像素证据也会跟着假绿。
@@ -43,5 +43,24 @@ describe('judgeBlurCoverage（CIRCLE_BLUR 末帧覆盖判据）', () => {
     const v = judge({ settledStats: { minAlpha: 0.5, meanAlpha: 0.5 } })
     expect(v.pass).toBe(false)
     expect(v.reasons.join('；')).toContain('结算后整屏 minAlpha')
+  })
+
+  it('提供首帧证据时，旧层必须整屏可见（minAlpha === 0）', () => {
+    expect(judge({ startStats: { minAlpha: 0, meanAlpha: 0 } }).pass).toBe(true)
+    const v = judge({ startStats: { minAlpha: 1, meanAlpha: 1 } })
+    expect(v.pass).toBe(false)
+    expect(v.reasons.join('；')).toContain('首帧整屏 minAlpha')
+  })
+
+  it('reverse 专用判定强制要求首帧证据，不能静默跳过', () => {
+    const input = {
+      animated: true,
+      startStats: { minAlpha: 0, meanAlpha: 0 },
+      endStats: { minAlpha: 1, meanAlpha: 1 },
+      settledStats: { minAlpha: 1, meanAlpha: 1 },
+      outcome: 'ok',
+    }
+    expect(judgeReverseTerminalCoverage(input).pass).toBe(true)
+    expect(() => judgeReverseTerminalCoverage({ ...input, startStats: undefined })).toThrow('reverse 取证必须提供首帧统计')
   })
 })

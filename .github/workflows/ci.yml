@@ -122,7 +122,7 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # 三个证据脚本都从 PW_DIR/node_modules/playwright 导入，且要真实浏览器本体；
+      # 四个证据脚本都从 PW_DIR/node_modules/playwright 导入，且要真实浏览器本体；
       # 只有 chromium 走默认 download 分支时才能拿到（channel=chrome 需 runner 预装 Chrome）。
       - name: Install Playwright Chromium
         run: |
@@ -132,6 +132,9 @@ jobs:
 
       - name: CIRCLE_BLUR 末帧覆盖（像素取证）
         run: pnpm verify:blur-coverage -- --engine=chromium
+
+      - name: reverse 终帧覆盖（11 类 + 正向对照，像素取证）
+        run: pnpm verify:reverse-terminal -- --engine=chromium
 
       - name: 跨标签页同步（两个独立 Page）
         run: pnpm verify:cross-tab -- --engine=chromium
